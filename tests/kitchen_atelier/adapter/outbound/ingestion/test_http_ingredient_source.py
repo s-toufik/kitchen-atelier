@@ -4,7 +4,7 @@ import httpx
 import pytest
 from openpyxl import Workbook
 from pycraftcore.application_configuration.enum.connector_type import ConnectorType
-from pycraftcore.application_configuration.model.connector import ApiConnector
+from pycraftcore.application_configuration.model import ApiConnector
 from pycraftcore.authentication.model.auth_type import AuthType
 from pycraftcore.authentication.model.no_auth import NoAuth
 
@@ -34,9 +34,13 @@ def _connector(base_url: str) -> ApiConnector:
     )
 
 
-def _transport(content: bytes, content_type: str, *, url: str = "https://example.test/dataset") -> httpx.MockTransport:
+def _transport(
+    content: bytes, content_type: str, *, url: str = "https://example.test/dataset"
+) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=content, headers={"content-type": content_type}, request=request)
+        return httpx.Response(
+            200, content=content, headers={"content-type": content_type}, request=request
+        )
 
     return httpx.MockTransport(handler)
 
@@ -60,7 +64,9 @@ async def test_fetches_and_maps_a_csv_dataset_in_cp1252() -> None:
     csv_text = ";".join(HEADER) + "\n" + "20000;Pâtes, cuites;131;5,0;25,0;1,1"
     transport = _transport(csv_text.encode("cp1252"), "text/csv")
     source = HttpIngredientSource(
-        _connector("https://example.test/dataset.csv"), logging.getLogger(__name__), transport=transport
+        _connector("https://example.test/dataset.csv"),
+        logging.getLogger(__name__),
+        transport=transport,
     )
 
     ingredients = await source.fetch_all()
@@ -108,7 +114,9 @@ async def test_returns_nothing_for_a_header_only_dataset() -> None:
     csv_text = ";".join(HEADER)
     transport = _transport(csv_text.encode("utf-8"), "text/csv")
     source = HttpIngredientSource(
-        _connector("https://example.test/dataset.csv"), logging.getLogger(__name__), transport=transport
+        _connector("https://example.test/dataset.csv"),
+        logging.getLogger(__name__),
+        transport=transport,
     )
 
     assert await source.fetch_all() == []
@@ -149,7 +157,9 @@ async def test_falls_back_when_the_primary_dataset_is_unreachable() -> None:
 async def test_raises_when_the_primary_fails_and_no_fallback_is_configured() -> None:
     transport = _routed_transport({"https://example.test/primary.csv": httpx.Response(503)})
     source = HttpIngredientSource(
-        _connector("https://example.test/primary.csv"), logging.getLogger(__name__), transport=transport
+        _connector("https://example.test/primary.csv"),
+        logging.getLogger(__name__),
+        transport=transport,
     )
 
     with pytest.raises(httpx.HTTPStatusError):

@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -16,6 +17,13 @@ from kitchen_atelier.domain.ingredient.vitamins import Vitamins
 
 SOURCE: str = "ciqual"
 SOURCE_VERSION: str = "Ciqual 2020"
+
+
+def source_version_of(url: str) -> str:
+    """The table's edition, from the year in its download address ("…_2025_11_03.xml" → "Ciqual 2025")."""
+    year = re.search(r"(?<!\d)(20\d\d)(?!\d)", url)
+    return f"Ciqual {year.group(1)}" if year else SOURCE_VERSION
+
 
 CODE_MARKERS: tuple[str, ...] = ("alim_code",)
 NAME_MARKERS: tuple[str, ...] = ("alim_nom_fr",)
@@ -108,7 +116,9 @@ class CiqualFormatError(Exception):
 
 
 class CiqualRowMapper:
-    def __init__(self, header: Iterable[str]) -> None:
+    def __init__(self, header: Iterable[str], source_version: str = SOURCE_VERSION) -> None:
+        header = list(header)
+        self._source_version = source_version
         fuzzy = {str(key).strip().lower(): key for key in header}
         self._code_key = _find_column(fuzzy, CODE_MARKERS)
         self._name_key = _find_column(fuzzy, NAME_MARKERS)
@@ -137,7 +147,8 @@ class CiqualRowMapper:
 
         text = {field: _clean_text(row.get(column)) for field, column in self._text_columns.items()}
         nutrient = {
-            field: _parse_decimal(row.get(column)) for field, column in self._nutrient_columns.items()
+            field: _parse_decimal(row.get(column))
+            for field, column in self._nutrient_columns.items()
         }
 
         return Food(
@@ -236,7 +247,7 @@ class CiqualRowMapper:
                 ),
             ),
             source=SOURCE,
-            source_version=SOURCE_VERSION,
+            source_version=self._source_version,
             updated_at=fetched_at,
         )
 

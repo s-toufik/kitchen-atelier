@@ -36,6 +36,18 @@ def test_grams_follows_the_unit_conversion() -> None:
     assert _line(quantity=2, unit=Unit.TABLESPOON).grams == 30
 
 
+def test_grams_use_the_lines_own_weights() -> None:
+    assert _line(quantity=2, unit=Unit.PIECE, grams_per_piece=5).grams == 10
+    assert _line(quantity=1, unit=Unit.TABLESPOON, density=0.62).grams == 9.3
+
+
+def test_rejects_a_weight_of_zero() -> None:
+    with pytest.raises(ValueError, match="grams_per_piece"):
+        _line(grams_per_piece=0)
+    with pytest.raises(ValueError, match="density"):
+        _line(density=-1)
+
+
 def test_kcal_scales_with_grams() -> None:
     line = _line(quantity=50, unit=Unit.GRAM, kcal_per_100g=200)
     assert line.kcal() == 100

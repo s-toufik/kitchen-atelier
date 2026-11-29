@@ -54,6 +54,7 @@ def create_kitchen_application(settings: ProcessSettings | None = None) -> ASGIA
         list_ingredients=lambda: container.list_ingredients,
         get_or_create_ingredient=lambda: container.get_or_create_ingredient,
         get_ingredient=lambda: container.get_ingredient,
+        search_products=lambda: container.search_products,
         actuator=container.actuator,
         logger=container.logging,
     )

@@ -10,7 +10,6 @@ _FAT_KCAL_PER_GRAM: float = 9.0
 
 @dataclass(frozen=True, slots=True)
 class MacroSplit:
-
     protein_pct: float
     carb_pct: float
     fat_pct: float

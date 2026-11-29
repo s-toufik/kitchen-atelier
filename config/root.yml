@@ -16,6 +16,7 @@ application_configuration:
     api:
       ciqual: ${connector.ciqual}
       ciqual_fallback: ${connector.ciqual_fallback}
+      openfoodfacts: ${connector.openfoodfacts}
 
   operation:
     ingredients: ${operation.ingredients}

@@ -21,7 +21,15 @@ def test_kitchen_atelier_does_not_import_bootstrap() -> None:
 
 
 def test_domain_layer_stays_free_of_frameworks() -> None:
-    forbidden = {"fastapi", "starlette", "pydantic", "pymongo", "httpx", "pycraftcore", "sqlalchemy"}
+    forbidden = {
+        "fastapi",
+        "starlette",
+        "pydantic",
+        "pymongo",
+        "httpx",
+        "pycraftcore",
+        "sqlalchemy",
+    }
     for path in (SOURCE / "kitchen_atelier" / "domain").rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
@@ -35,7 +43,15 @@ def test_domain_layer_stays_free_of_frameworks() -> None:
 
 def test_application_layer_does_not_import_transport_or_storage_frameworks() -> None:
     roots = _imported_roots("kitchen_atelier/application")
-    assert not roots & {"fastapi", "starlette", "uvicorn", "granian", "pymongo", "httpx", "sqlalchemy"}
+    assert not roots & {
+        "fastapi",
+        "starlette",
+        "uvicorn",
+        "granian",
+        "pymongo",
+        "httpx",
+        "sqlalchemy",
+    }
 
 
 def test_application_layer_does_not_import_adapters() -> None:
@@ -43,8 +59,10 @@ def test_application_layer_does_not_import_adapters() -> None:
     for path in (SOURCE / "kitchen_atelier" / "application").rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith(
-                "kitchen_atelier.adapter"
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and node.module.startswith("kitchen_atelier.adapter")
             ):
                 roots.add(node.module)
     assert not roots
