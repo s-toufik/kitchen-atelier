@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -11,6 +11,7 @@ from kitchen_atelier.domain.ingredient.macronutrients import Macronutrients
 from kitchen_atelier.domain.ingredient.minerals import Minerals
 from kitchen_atelier.domain.ingredient.normalize_search import normalize_search
 from kitchen_atelier.domain.ingredient.nutritional_composition import NutritionalComposition
+from kitchen_atelier.domain.ingredient.store_product import ProductChange, StoreProduct
 from kitchen_atelier.domain.ingredient.sugars import Sugars
 from kitchen_atelier.domain.ingredient.vitamins import Vitamins
 from kitchen_atelier.domain.recipe.recipe import Recipe
@@ -122,3 +123,82 @@ class FakeIngredientSource:
 
     async def fetch_all(self) -> list[Food]:
         return self._foods
+
+
+def make_product(
+    barcode: str = "5000157076397", name: str = "Mayonnaise", **macros: float
+) -> StoreProduct:
+    food = make_ingredient(f"off:{barcode}", name, source="openfoodfacts", **macros)
+    return StoreProduct(food=food)
+
+
+class FakeProductRepository:
+    """The products table: what was saved, with when each import last saw it."""
+
+    def __init__(self, products: list[StoreProduct] | None = None) -> None:
+        self.saved: dict[str, tuple[StoreProduct, datetime]] = {
+            product.barcode: (product, datetime(2026, 1, 1, tzinfo=UTC))
+            for product in products or []
+        }
+        self.queries: list[tuple[str, int]] = []
+        self.batches: list[int] = []
+
+    async def search(self, query: str, limit: int) -> list[Food]:
+        self.queries.append((query, limit))
+        return [product.food for product, _ in self.saved.values()][:limit]
+
+    async def get(self, barcode: str) -> Food | None:
+        entry = self.saved.get(barcode)
+        return entry[0].food if entry else None
+
+    async def save_changes(self, changes: Sequence[ProductChange], imported_at: datetime) -> int:
+        self.batches.append(len(changes))
+        kept = 0
+        for change in changes:
+            if change.product is None:
+                self.saved.pop(change.barcode, None)
+            else:
+                self.saved[change.barcode] = (change.product, imported_at)
+                kept += 1
+        return kept
+
+    async def latest_change(self) -> datetime | None:
+        return max((product.food.updated_at for product, _ in self.saved.values()), default=None)
+
+    async def remove_unseen_since(self, imported_at: datetime) -> int:
+        unseen = [barcode for barcode, (_, seen) in self.saved.items() if seen < imported_at]
+        for barcode in unseen:
+            del self.saved[barcode]
+        return len(unseen)
+
+
+class FakeProductSource:
+    """Open Food Facts' exports: every product, and the daily changes reaching back to `oldest`."""
+
+    def __init__(
+        self,
+        everything: list[ProductChange],
+        daily: list[ProductChange] | None = None,
+        oldest: datetime | None = None,
+    ) -> None:
+        self._everything = everything
+        self._daily = daily or []
+        self._oldest = oldest
+        self.read_everything = False
+        self.asked_since: datetime | None = None
+
+    async def everything(self) -> AsyncIterator[ProductChange]:
+        self.read_everything = True
+        for change in self._everything:
+            yield change
+
+    async def changes_since(self, since: datetime) -> AsyncIterator[ProductChange] | None:
+        self.asked_since = since
+        if self._oldest is None or since < self._oldest:
+            return None
+        return _iterate(self._daily)
+
+
+async def _iterate(changes: list[ProductChange]) -> AsyncIterator[ProductChange]:
+    for change in changes:
+        yield change

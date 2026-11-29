@@ -1,14 +1,17 @@
 from functools import cached_property
 
 from pycraftcore.application_configuration import ApplicationConfiguration
-from pycraftcore.application_configuration.model.server import AsgiServer
+from pycraftcore.application_configuration.model import AsgiServer
 from pycraftcore.logger.port import Logger
 from pycraftcore.web.actuator import Actuator
 
 from bootstrap.di.kitchen_di import KitchenDI
+from kitchen_atelier.adapter.outbound.sql.ingredient_repository import SqlIngredientRepository
+from kitchen_atelier.adapter.outbound.sql.product_repository import SqlProductRepository
 from kitchen_atelier.application.port.outbound.ingredient_repository_port import (
     IngredientRepository,
 )
+from kitchen_atelier.application.port.outbound.product_repository_port import ProductRepository
 from kitchen_atelier.application.port.outbound.recipe_repository_port import RecipeRepository
 from kitchen_atelier.application.use_case.create_recipe import CreateRecipe
 from kitchen_atelier.application.use_case.delete_recipe import DeleteRecipe
@@ -21,8 +24,10 @@ from kitchen_atelier.application.use_case.list_recipes import ListRecipes
 from kitchen_atelier.application.use_case.refresh_ingredient_catalog import (
     RefreshIngredientCatalog,
 )
+from kitchen_atelier.application.use_case.refresh_product_catalog import RefreshProductCatalog
 from kitchen_atelier.application.use_case.save_recipe_version import SaveRecipeVersion
 from kitchen_atelier.application.use_case.search_ingredients import SearchIngredients
+from kitchen_atelier.application.use_case.search_products import SearchProducts
 from src import (
     APPLICATION_AUTHORS_EMAIL,
     APPLICATION_DEPLOYMENT_ENVIRONMENT,
@@ -36,6 +41,7 @@ NOT_BOOTED: str = "The kitchen container is not booted"
 
 class KitchenContainer(KitchenDI):
     _ingredient_repository: IngredientRepository | None = None
+    _product_repository: ProductRepository | None = None
     _recipe_repository: RecipeRepository | None = None
     _ready: bool = False
 
@@ -85,7 +91,19 @@ class KitchenContainer(KitchenDI):
 
     @cached_property
     def get_ingredient(self) -> GetIngredient:
-        return GetIngredient(_booted(self._ingredient_repository))
+        return GetIngredient(
+            _booted(self._ingredient_repository), _booted(self._product_repository)
+        )
+
+    @cached_property
+    def search_products(self) -> SearchProducts:
+        return SearchProducts(_booted(self._product_repository))
+
+    @cached_property
+    def refresh_product_catalog(self) -> RefreshProductCatalog:
+        return RefreshProductCatalog(
+            self._product_source, _booted(self._product_repository), self._logging
+        )
 
     @cached_property
     def get_or_create_ingredient(self) -> GetOrCreateIngredient:
@@ -109,7 +127,9 @@ class KitchenContainer(KitchenDI):
 
     async def boot(self) -> None:
         _ = self._telemetry_provider
-        self._ingredient_repository = await self._sql_ingredient_repository()
+        postgres = await self._postgres_repository()
+        self._ingredient_repository = SqlIngredientRepository(postgres)
+        self._product_repository = SqlProductRepository(postgres)
         self._recipe_repository = await self._mongo_recipe_repository()
         await self._start_factories()
         self._ready = True

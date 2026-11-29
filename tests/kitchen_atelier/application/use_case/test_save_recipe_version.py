@@ -57,7 +57,31 @@ async def test_raises_when_the_recipe_does_not_exist() -> None:
 async def test_raises_when_the_draft_was_based_on_a_stale_version() -> None:
     repository = FakeRecipeRepository()
     recipe = await CreateRecipe(repository).handle(_draft())
-    await SaveRecipeVersion(repository).handle(recipe.id, 1, _draft())
+    revised = replace(_draft(), portions=8)
+    await SaveRecipeVersion(repository).handle(recipe.id, 1, revised)
 
     with pytest.raises(StaleVersion):
-        await SaveRecipeVersion(repository).handle(recipe.id, 1, _draft())
+        await SaveRecipeVersion(repository).handle(recipe.id, 1, revised)
+
+
+async def test_keeps_the_latest_version_when_nothing_changed() -> None:
+    repository = FakeRecipeRepository()
+    recipe = await CreateRecipe(repository).handle(_draft())
+
+    version = await SaveRecipeVersion(repository).handle(recipe.id, 1, _draft())
+
+    assert version.version_number == 1
+    assert len(await repository.list_versions(recipe.id)) == 1
+    unchanged = await repository.get(recipe.id)
+    assert unchanged is not None
+    assert unchanged.current_version_number == 1
+
+
+async def test_saves_a_recipe_whose_method_was_cleared() -> None:
+    repository = FakeRecipeRepository()
+    recipe = await CreateRecipe(repository).handle(_draft())
+
+    version = await SaveRecipeVersion(repository).handle(recipe.id, 1, replace(_draft(), steps=()))
+
+    assert version.version_number == 2
+    assert version.draft.steps == ()

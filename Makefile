@@ -42,6 +42,10 @@ run:
 refresh_ingredients:
 	uv run python -m bootstrap.application.jobs.refresh_ingredients
 
+# FULL=1 reads Open Food Facts' full export (13+ GB, streamed) instead of the daily changes
+refresh_products:
+	uv run python -m bootstrap.application.jobs.refresh_products $(if $(FULL),--full,)
+
 clean:
 	rm -rf dist src/*.egg-info
 

@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 from bootstrap.application.fastapi.schema.recipe_draft_schema import RecipeDraftSchema
 from bootstrap.application.fastapi.schema.recipe_schema import RecipeListSchema, RecipeSchema
@@ -52,11 +52,13 @@ def recipe_router(
 
     @router.post(RECIPES_PATH + "/{recipe_id}/versions", status_code=201)
     async def save_version(
-        recipe_id: str, request: SaveRecipeVersionRequestSchema
+        recipe_id: str, request: SaveRecipeVersionRequestSchema, response: Response
     ) -> RecipeVersionSchema:
         version = await save_recipe_version().handle(
             recipe_id, request.based_on_version, request.draft.to_domain()
         )
+        if version.version_number == request.based_on_version:
+            response.status_code = 200  # nothing changed: the latest version, as it was
         return RecipeVersionSchema.from_domain(version)
 
     @router.get(RECIPES_PATH + "/{recipe_id}/versions/{version_number}")

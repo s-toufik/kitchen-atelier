@@ -15,3 +15,13 @@ connector:
     retry: 3
     auth:
       type: none
+  # Where Open Food Facts publishes its JSON exports (the full one and delta/); OPEN_FOOD_FACTS_COUNTRY keeps the
+  # products sold in one country.
+  openfoodfacts:
+    name: openfoodfacts
+    type: api
+    base_url: ${oc.env:OPEN_FOOD_FACTS_EXPORT_URL,"https://static.openfoodfacts.org/data"}
+    timeout: 120
+    retry: 0
+    auth:
+      type: none

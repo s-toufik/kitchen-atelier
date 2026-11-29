@@ -62,7 +62,9 @@ def version_from_document(document: dict[str, Any]) -> RecipeVersion:
         prep_time_minutes=document["prep_time_minutes"],
         cook_time_minutes=document["cook_time_minutes"],
         ingredients=tuple(_line_from_document(line) for line in document["ingredients"]),
-        steps=tuple(Step(text=step["text"], tags=tuple(step["tags"])) for step in document["steps"]),
+        steps=tuple(
+            Step(text=step["text"], tags=tuple(step["tags"])) for step in document["steps"]
+        ),
         sensory=Sensory(**document["sensory"]),
         notes=document.get("notes", ""),
     )
@@ -84,6 +86,8 @@ def _line_to_document(line: IngredientLine) -> dict[str, Any]:
         "carb_per_100g": line.carb_per_100g,
         "fat_per_100g": line.fat_per_100g,
         "ingredient_ref_id": line.ingredient_ref_id,
+        "grams_per_piece": line.grams_per_piece,
+        "density": line.density,
     }
 
 
@@ -97,6 +101,8 @@ def _line_from_document(document: dict[str, Any]) -> IngredientLine:
         carb_per_100g=document["carb_per_100g"],
         fat_per_100g=document["fat_per_100g"],
         ingredient_ref_id=document.get("ingredient_ref_id"),
+        grams_per_piece=document.get("grams_per_piece"),
+        density=document.get("density"),
     )
 
 

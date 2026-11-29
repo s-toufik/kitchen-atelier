@@ -12,7 +12,6 @@ _NON_NEGATIVE_FIELDS: tuple[str, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class IngredientLine:
-
     name: str
     quantity: float
     unit: Unit
@@ -21,6 +20,9 @@ class IngredientLine:
     carb_per_100g: float
     fat_per_100g: float
     ingredient_ref_id: str | None = None
+    # The ingredient's own weights, saved with the line: one piece in grams, and grams per ml for spoons and volumes.
+    grams_per_piece: float | None = None
+    density: float | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -30,10 +32,16 @@ class IngredientLine:
         for field_name in _NON_NEGATIVE_FIELDS:
             if getattr(self, field_name) < 0:
                 raise ValueError(f"ingredient line {self.name!r}: {field_name} must be 0 or more")
+        for field_name in ("grams_per_piece", "density"):
+            value = getattr(self, field_name)
+            if value is not None and value <= 0:
+                raise ValueError(f"ingredient line {self.name!r}: {field_name} must be more than 0")
 
     @property
     def grams(self) -> float:
-        return to_grams(self.quantity, self.unit)
+        return to_grams(
+            self.quantity, self.unit, grams_per_piece=self.grams_per_piece, density=self.density
+        )
 
     def scaled(self, factor: float) -> IngredientLine:
         if factor <= 0:

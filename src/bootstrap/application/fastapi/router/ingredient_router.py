@@ -8,6 +8,7 @@ from bootstrap.application.fastapi.schema.create_ingredient_request_schema impor
 from bootstrap.application.fastapi.schema.ingredient_schema import (
     IngredientListSchema,
     IngredientSchema,
+    ProductListSchema,
 )
 from kitchen_atelier.application.port.inbound.get_ingredient_port import GetIngredientPort
 from kitchen_atelier.application.port.inbound.get_or_create_ingredient_port import (
@@ -17,10 +18,12 @@ from kitchen_atelier.application.port.inbound.list_ingredients_port import ListI
 from kitchen_atelier.application.port.inbound.search_ingredients_port import (
     SearchIngredientsPort,
 )
+from kitchen_atelier.application.port.inbound.search_products_port import SearchProductsPort
 
 INGREDIENT_TAG: str = "Ingredients"
 INGREDIENTS_PATH: str = "/v1/ingredients"
 INGREDIENT_PATH: str = "/v1/ingredients/{ciqual_code}"
+PRODUCTS_PATH: str = "/v1/products"
 
 
 def ingredient_router(
@@ -28,8 +31,16 @@ def ingredient_router(
     list_ingredients: Callable[[], ListIngredientsPort],
     get_or_create_ingredient: Callable[[], GetOrCreateIngredientPort],
     get_ingredient: Callable[[], GetIngredientPort],
+    search_products: Callable[[], SearchProductsPort],
 ) -> APIRouter:
     router = APIRouter(tags=[INGREDIENT_TAG])
+
+    @router.get(PRODUCTS_PATH)
+    async def products(
+        query: str = Query(alias="q"),
+        limit: int = Query(default=8, ge=1, le=20),
+    ) -> ProductListSchema:
+        return ProductListSchema.from_domain(await search_products().handle(query, limit))
 
     @router.get(INGREDIENTS_PATH)
     async def list_or_search(

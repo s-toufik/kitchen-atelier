@@ -20,6 +20,11 @@ class SaveRecipeVersion:
         if based_on_version != recipe.current_version_number:
             raise StaleVersion(recipe_id, based_on_version, recipe.current_version_number)
 
+        # Saving the draft the latest version already holds stores nothing and answers with that version.
+        latest = await self._repository.get_version(recipe_id, recipe.current_version_number)
+        if latest is not None and latest.draft == draft:
+            return latest
+
         now = datetime.now(UTC)
         next_version = RecipeVersion(
             recipe_id=recipe_id,

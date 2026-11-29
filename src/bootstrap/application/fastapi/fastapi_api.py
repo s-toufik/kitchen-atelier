@@ -31,6 +31,7 @@ from kitchen_atelier.application.port.inbound.save_recipe_version_port import (
 from kitchen_atelier.application.port.inbound.search_ingredients_port import (
     SearchIngredientsPort,
 )
+from kitchen_atelier.application.port.inbound.search_products_port import SearchProductsPort
 from kitchen_atelier.domain.recipe.exception.recipe_not_found import RecipeNotFound
 from kitchen_atelier.domain.recipe.exception.recipe_version_not_found import (
     RecipeVersionNotFound,
@@ -59,6 +60,7 @@ def create_fastapi_api(
     list_ingredients: Callable[[], ListIngredientsPort],
     get_or_create_ingredient: Callable[[], GetOrCreateIngredientPort],
     get_ingredient: Callable[[], GetIngredientPort],
+    search_products: Callable[[], SearchProductsPort],
     actuator: Actuator,
     logger: Logger,
 ) -> FastAPI:
@@ -74,7 +76,11 @@ def create_fastapi_api(
                 delete_recipe,
             ),
             ingredient_router(
-                search_ingredients, list_ingredients, get_or_create_ingredient, get_ingredient
+                search_ingredients,
+                list_ingredients,
+                get_or_create_ingredient,
+                get_ingredient,
+                search_products,
             ),
             actuator_router(actuator),
         ],

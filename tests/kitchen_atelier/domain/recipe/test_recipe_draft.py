@@ -46,9 +46,8 @@ def test_rejects_an_empty_ingredient_list() -> None:
         _draft(ingredients=())
 
 
-def test_rejects_an_empty_step_list() -> None:
-    with pytest.raises(ValueError, match="step"):
-        _draft(steps=())
+def test_accepts_a_recipe_without_method_steps() -> None:
+    assert _draft(steps=()).steps == ()
 
 
 def test_nutrition_per_portion_divides_by_portions() -> None:

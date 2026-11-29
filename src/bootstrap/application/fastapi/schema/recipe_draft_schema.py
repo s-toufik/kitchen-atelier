@@ -14,6 +14,8 @@ class IngredientLineSchema(BaseModel):
     carb_per_100g: float = Field(ge=0)
     fat_per_100g: float = Field(ge=0)
     ingredient_ref_id: str | None = None
+    grams_per_piece: float | None = Field(default=None, gt=0)
+    density: float | None = Field(default=None, gt=0)
 
     def to_domain(self) -> IngredientLine:
         return IngredientLine(
@@ -25,6 +27,8 @@ class IngredientLineSchema(BaseModel):
             carb_per_100g=self.carb_per_100g,
             fat_per_100g=self.fat_per_100g,
             ingredient_ref_id=self.ingredient_ref_id,
+            grams_per_piece=self.grams_per_piece,
+            density=self.density,
         )
 
     @classmethod
@@ -38,6 +42,8 @@ class IngredientLineSchema(BaseModel):
             carb_per_100g=line.carb_per_100g,
             fat_per_100g=line.fat_per_100g,
             ingredient_ref_id=line.ingredient_ref_id,
+            grams_per_piece=line.grams_per_piece,
+            density=line.density,
         )
 
 
@@ -74,7 +80,7 @@ class RecipeDraftSchema(BaseModel):
     prep_time_minutes: int = Field(ge=0)
     cook_time_minutes: int = Field(ge=0)
     ingredients: list[IngredientLineSchema] = Field(min_length=1)
-    steps: list[StepSchema] = Field(min_length=1)
+    steps: list[StepSchema] = Field(default_factory=list)
     sensory: SensorySchema = Field(default_factory=SensorySchema)
     notes: str = ""
 
