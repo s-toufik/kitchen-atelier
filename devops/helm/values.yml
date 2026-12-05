@@ -9,7 +9,7 @@ env:
   APP_ENV: deploy
   LOG_LEVEL: INFO
   DEPLOYMENT_ENVIRONMENT: homelab
-  OTEL_HOST: otel-collector
+  OTEL_HOST: alloy
   OTEL_PORT: "4317"
   DB_POSTGRES_HOST: postgres-rw
   DB_POSTGRES_PORT: "5432"
@@ -67,7 +67,7 @@ cronJobs:
       APP_ENV: deploy
       LOG_LEVEL: INFO
       DEPLOYMENT_ENVIRONMENT: homelab
-      OTEL_HOST: otel-collector
+      OTEL_HOST: alloy
       OTEL_PORT: "4317"
       DB_POSTGRES_HOST: postgres-rw
       DB_POSTGRES_PORT: "5432"
@@ -94,7 +94,7 @@ cronJobs:
       APP_ENV: deploy
       LOG_LEVEL: INFO
       DEPLOYMENT_ENVIRONMENT: homelab
-      OTEL_HOST: otel-collector
+      OTEL_HOST: alloy
       OTEL_PORT: "4317"
       DB_POSTGRES_HOST: postgres-rw
       DB_POSTGRES_PORT: "5432"

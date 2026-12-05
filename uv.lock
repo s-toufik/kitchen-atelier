@@ -798,7 +798,7 @@ wheels = [
 
 [[package]]
 name = "kitchen-atelier"
-version = "0.3.5"
+version = "0.3.6"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
