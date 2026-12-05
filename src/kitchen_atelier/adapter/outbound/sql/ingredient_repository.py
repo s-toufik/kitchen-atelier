@@ -29,11 +29,12 @@ class SqlIngredientRepository:
     def __init__(self, repository: AsyncRepository) -> None:
         self._repository = repository
 
-    async def search(self, query: str, limit: int = 20) -> list[Food]:
+    async def search(self, query: str, limit: int = 20, *, source: str | None = None) -> list[Food]:
         rows = await self._repository.execute(
             f"SELECT {_COLUMNS} FROM {SCHEMA}.{TABLE} "
-            "WHERE name_search LIKE %s ORDER BY name_fr LIMIT %s",
-            (f"%{query}%", limit),
+            "WHERE name_search LIKE %s AND (%s::text IS NULL OR source = %s) "
+            "ORDER BY name_fr LIMIT %s",
+            (f"%{query}%", source, source, limit),
         )
         return [_to_food(row) for row in rows]
 
@@ -51,10 +52,14 @@ class SqlIngredientRepository:
         )
         return _to_food(rows[0]) if rows else None
 
-    async def list_all(self, limit: int = 50, offset: int = 0) -> list[Food]:
+    async def list_all(
+        self, limit: int = 50, offset: int = 0, *, source: str | None = None
+    ) -> list[Food]:
         rows = await self._repository.execute(
-            f"SELECT {_COLUMNS} FROM {SCHEMA}.{TABLE} ORDER BY name_fr LIMIT %s OFFSET %s",
-            (limit, offset),
+            f"SELECT {_COLUMNS} FROM {SCHEMA}.{TABLE} "
+            "WHERE (%s::text IS NULL OR source = %s) "
+            "ORDER BY name_fr LIMIT %s OFFSET %s",
+            (source, source, limit, offset),
         )
         return [_to_food(row) for row in rows]
 
