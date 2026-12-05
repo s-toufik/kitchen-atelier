@@ -88,7 +88,15 @@ class OpenFoodFactsExport:
             product = json.loads(line)
         except ValueError:
             return None
-        return product_change(product, self._country_tag) if isinstance(product, dict) else None
+        if not isinstance(product, dict):
+            return None
+        try:
+            return product_change(product, self._country_tag)
+        except Exception as error:  # one malformed product among millions must not end the import
+            self._logger.warning(
+                f"Skipped Open Food Facts product {product.get('code')!r}: {error!r}"
+            )
+            return None
 
     async def _lines(self, path: str) -> AsyncIterator[bytes]:
         gunzip: _Gunzip | None = None

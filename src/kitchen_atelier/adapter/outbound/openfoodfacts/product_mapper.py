@@ -41,8 +41,13 @@ _GRAMS_PER_UNIT: dict[str, Decimal] = {
 }
 _KJ_PER_KCAL: Decimal = Decimal("4.184")
 _CENT: Decimal = Decimal("0.01")
+# No label reaches a million in any unit it uses (kJ, mg, µg); a larger number is a typing error, and one past
+# 10^26 cannot even be rounded to the cent.
+_LARGEST: Decimal = Decimal(1_000_000)
+_LARGEST_COUNT: int = 2**31 - 1  # a Postgres integer
 _NO_CLASSIFICATION: FoodClassification = FoodClassification("", "", "", "", "", "")
 _MAX_NAME: int = 300
+_MAX_TEXT: int = 100
 
 
 def product_change(product: dict[str, Any], country_tag: str) -> ProductChange | None:
@@ -56,7 +61,7 @@ def product_change(product: dict[str, Any], country_tag: str) -> ProductChange |
 def _store_product(product: dict[str, Any], barcode: str, country_tag: str) -> StoreProduct | None:
     if country_tag not in (product.get("countries_tags") or ()) or product.get("obsolete"):
         return None
-    name = str(product.get("product_name_fr") or product.get("product_name") or "").strip()
+    name = _text(product.get("product_name_fr") or product.get("product_name"), _MAX_NAME)
     if not name:
         return None
 
@@ -82,9 +87,7 @@ def _store_product(product: dict[str, Any], barcode: str, country_tag: str) -> S
 
     sodium_g = values.get("sodium")
     food = Food(
-        identity=FoodIdentity(
-            ciqual_code=product_code(barcode), name=name[:_MAX_NAME], brand=_brand(product)
-        ),
+        identity=FoodIdentity(ciqual_code=product_code(barcode), name=name, brand=_brand(product)),
         classification=_NO_CLASSIFICATION,
         nutrition=NutritionalComposition(
             energy=Energy(regulation_1169_kj=values.get("energy-kj"), regulation_1169_kcal=kcal),
@@ -108,7 +111,7 @@ def _store_product(product: dict[str, Any], barcode: str, country_tag: str) -> S
         updated_at=_modified(product.get("last_modified_t")),
         serving_grams=_serving_grams(product),
     )
-    quantity = str(product.get("quantity") or "").strip()[:100] or None
+    quantity = _text(product.get("quantity"), _MAX_TEXT) or None
     return StoreProduct(
         food=food, quantity=quantity, popularity=_count(product.get("unique_scans_n"))
     )
@@ -152,8 +155,14 @@ def _per_100g(product: dict[str, Any]) -> tuple[dict[str, Decimal], dict[str, st
 
 
 def _brand(product: dict[str, Any]) -> str | None:
-    brands = [brand.strip() for brand in str(product.get("brands") or "").split(",")]
-    return next((brand[:100] for brand in brands if brand), None)
+    brands = (_text(brand, _MAX_TEXT) for brand in str(product.get("brands") or "").split(","))
+    return next((brand for brand in brands if brand), None)
+
+
+def _text(value: Any, limit: int) -> str:
+    """A text Postgres can store: without NUL characters, or halves of a broken character."""
+    text = str(value or "").replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    return text.strip()[:limit]
 
 
 def _serving_grams(product: dict[str, Any]) -> Decimal | None:
@@ -164,8 +173,8 @@ def _serving_grams(product: dict[str, Any]) -> Decimal | None:
 
 def _count(value: Any) -> int:
     try:
-        return max(0, int(value))
-    except TypeError, ValueError:
+        return min(max(0, int(value)), _LARGEST_COUNT)
+    except TypeError, ValueError, OverflowError:
         return 0
 
 
@@ -176,7 +185,9 @@ def _number(value: Any) -> Decimal | None:
         number = Decimal(str(value).replace(",", "."))
     except InvalidOperation:
         return None
-    return number.quantize(_CENT) if number.is_finite() and number >= 0 else None
+    if not number.is_finite() or not 0 <= number <= _LARGEST:
+        return None
+    return number.quantize(_CENT)
 
 
 def _modified(timestamp: Any) -> datetime:

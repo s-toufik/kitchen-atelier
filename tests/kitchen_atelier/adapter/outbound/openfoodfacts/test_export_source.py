@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+import pytest
 from pycraftcore.application_configuration.enum.connector_type import ConnectorType
 from pycraftcore.application_configuration.model import ApiConnector
 from pycraftcore.authentication.model.auth_type import AuthType
@@ -45,6 +46,8 @@ FULL = _jsonl_gz(
     _product("1", "Mayonnaise", ["en:france"]),
     _product("2", "Mayonesa", ["en:spain"]),
     _product("3", "Ketchup", ["en:france", "en:belgium"]),
+    # A nutrition table in a shape the mapper cannot read.
+    {**_product("5", "Moutarde forte", ["en:france"]), "nutrition": ["per 100 g"]},
 ) + gzip.compress(
     b"not json\n" + (json.dumps(_product("4", "Moutarde", ["en:france"])) + "\n").encode()
 )
@@ -102,6 +105,18 @@ async def test_streams_the_full_export_keeping_the_products_sold_in_france() -> 
     assert asked == ["openfoodfacts-products.jsonl.gz"]
     assert [change.barcode for change in changes] == ["1", "3", "4"]
     assert all(change.product is not None for change in changes)
+
+
+async def test_skips_a_product_it_cannot_read_and_says_which(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    export, _ = _export()
+
+    with caplog.at_level(logging.WARNING):
+        barcodes = [change.barcode async for change in export.everything()]
+
+    assert barcodes == ["1", "3", "4"]
+    assert "Skipped Open Food Facts product '5'" in caplog.text
 
 
 async def test_reads_the_daily_changes_after_a_moment_kept_or_dropped() -> None:

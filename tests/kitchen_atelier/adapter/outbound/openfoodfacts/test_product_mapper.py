@@ -120,5 +120,36 @@ def test_drops_a_label_that_contradicts_itself() -> None:
         assert change is not None and change.product is None
 
 
+def _with_nutrients(changed: dict[str, Any]) -> dict[str, Any]:
+    nutrients = {**HEINZ["nutrition"]["aggregated_set"]["nutrients"], **changed}
+    return {**HEINZ, "nutrition": {"aggregated_set": {"per": "100g", "nutrients": nutrients}}}
+
+
+def test_reads_an_impossible_number_as_missing() -> None:
+    # A label typed wrong can say 1e+30: more digits than a decimal rounds to the cent.
+    kept = product_change(_with_nutrients({"sugars": _nutrient(1e30)}), "en:france")
+    dropped = product_change(_with_nutrients({"fat": _nutrient(1e30)}), "en:france")
+
+    assert kept is not None and kept.product is not None
+    assert kept.product.food.nutrition.sugars.total_sugars_g is None
+    assert dropped is not None and dropped.product is None
+
+
+def test_keeps_only_texts_and_counts_postgres_can_store() -> None:
+    product = {
+        **HEINZ,
+        "product_name_fr": "Mayon\x00naise \ud83d",
+        "brands": "\x00Heinz",
+        "unique_scans_n": 10**12,
+    }
+
+    change = product_change(product, "en:france")
+
+    assert change is not None and change.product is not None
+    assert change.product.food.identity.name == "Mayonnaise"
+    assert change.product.food.identity.brand == "Heinz"
+    assert change.product.popularity == 2**31 - 1
+
+
 def test_ignores_a_line_without_a_barcode() -> None:
     assert product_change({**HEINZ, "code": "", "_id": "not-a-barcode"}, "en:france") is None
