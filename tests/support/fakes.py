@@ -88,9 +88,11 @@ class FakeIngredientRepository:
     def __init__(self) -> None:
         self.by_code: dict[str, Food] = {}
 
-    async def search(self, query: str, limit: int = 20) -> list[Food]:
+    async def search(self, query: str, limit: int = 20, *, source: str | None = None) -> list[Food]:
         matches = [
-            food for food in self.by_code.values() if query in normalize_search(food.identity.name)
+            food
+            for food in self.by_code.values()
+            if query in normalize_search(food.identity.name) and source in (None, food.source)
         ]
         return matches[:limit]
 
@@ -103,8 +105,13 @@ class FakeIngredientRepository:
                 return food
         return None
 
-    async def list_all(self, limit: int = 50, offset: int = 0) -> list[Food]:
-        ordered = sorted(self.by_code.values(), key=lambda food: food.identity.name)
+    async def list_all(
+        self, limit: int = 50, offset: int = 0, *, source: str | None = None
+    ) -> list[Food]:
+        ordered = sorted(
+            (food for food in self.by_code.values() if source in (None, food.source)),
+            key=lambda food: food.identity.name,
+        )
         return ordered[offset : offset + limit]
 
     async def upsert_many(self, foods: Iterable[Food]) -> int:

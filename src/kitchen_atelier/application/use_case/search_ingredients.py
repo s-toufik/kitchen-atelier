@@ -9,8 +9,8 @@ class SearchIngredients:
     def __init__(self, repository: IngredientRepository) -> None:
         self._repository = repository
 
-    async def handle(self, query: str, limit: int = 20) -> list[Food]:
+    async def handle(self, query: str, limit: int = 20, *, source: str | None = None) -> list[Food]:
         normalized = normalize_search(query)
         if not normalized:
             return []
-        return await self._repository.search(normalized, limit)
+        return await self._repository.search(normalized, limit, source=source)

@@ -47,11 +47,12 @@ def ingredient_router(
         query: str | None = Query(default=None, alias="q"),
         limit: int = Query(default=20, ge=1, le=200),
         offset: int = Query(default=0, ge=0),
+        source: str | None = Query(default=None),
     ) -> IngredientListSchema:
         if query:
-            ingredients = await search_ingredients().handle(query, limit)
+            ingredients = await search_ingredients().handle(query, limit, source=source)
         else:
-            ingredients = await list_ingredients().handle(limit, offset)
+            ingredients = await list_ingredients().handle(limit, offset, source=source)
         return IngredientListSchema.from_domain(ingredients)
 
     @router.post(INGREDIENTS_PATH, status_code=201)

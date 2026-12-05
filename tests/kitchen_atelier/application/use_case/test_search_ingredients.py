@@ -16,3 +16,13 @@ async def test_returns_nothing_for_a_blank_query() -> None:
     repository.by_code["1"] = make_ingredient("1", "Crème fraîche")
 
     assert await SearchIngredients(repository).handle("   ") == []
+
+
+async def test_searches_only_the_ingredients_of_one_source() -> None:
+    repository = FakeIngredientRepository()
+    repository.by_code["1"] = make_ingredient("1", "Crème fraîche")
+    repository.by_code["2"] = make_ingredient("2", "Crème maison", source="custom")
+
+    results = await SearchIngredients(repository).handle("creme", source="custom")
+
+    assert [food.identity.ciqual_code for food in results] == ["2"]
