@@ -7,14 +7,11 @@ from kitchen_atelier.application.port.outbound.product_repository_port import Pr
 from kitchen_atelier.application.port.outbound.product_source_port import ProductSource
 from kitchen_atelier.domain.ingredient.store_product import ProductChange
 
-# Products saved per statement: few round trips without huge statements.
 BATCH_SIZE: int = 500
+PROGRESS_EVERY: int = 100_000
 
 
 class RefreshProductCatalog:
-    """Brings the store products up to date: the daily changes since the last import, or, on the first run, after a
-    gap longer than the daily files reach, or when asked, the full export, then forgets what it no longer lists."""
-
     def __init__(
         self,
         source: ProductSource,
@@ -53,8 +50,16 @@ class RefreshProductCatalog:
         async for change in changes:
             batch.append(change)
             if len(batch) >= BATCH_SIZE:
-                saved += await self._repository.save_changes(batch, imported_at)
+                saved = await self._save_batch(batch, imported_at, saved)
                 batch = []
         if batch:
-            saved += await self._repository.save_changes(batch, imported_at)
+            saved = await self._save_batch(batch, imported_at, saved)
+        return saved
+
+    async def _save_batch(
+        self, batch: list[ProductChange], imported_at: datetime, saved_before: int
+    ) -> int:
+        saved = saved_before + await self._repository.save_changes(batch, imported_at)
+        if saved // PROGRESS_EVERY > saved_before // PROGRESS_EVERY:
+            self._logger.info(f"Product catalog: {saved} products saved so far")
         return saved

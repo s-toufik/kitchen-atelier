@@ -99,3 +99,21 @@ async def test_saves_in_batches(monkeypatch: pytest.MonkeyPatch) -> None:
     ).handle()
 
     assert repository.batches == [2, 2, 1]
+
+
+async def test_logs_its_progress_during_a_long_import(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(refresh_product_catalog, "BATCH_SIZE", 2)
+    monkeypatch.setattr(refresh_product_catalog, "PROGRESS_EVERY", 4)
+    caplog.set_level(logging.INFO)
+
+    await _refresh(
+        FakeProductSource(everything=[_kept(str(n)) for n in range(9)]), FakeProductRepository()
+    ).handle()
+
+    progress = [r.getMessage() for r in caplog.records if "so far" in r.getMessage()]
+    assert progress == [
+        "Product catalog: 4 products saved so far",
+        "Product catalog: 8 products saved so far",
+    ]

@@ -89,6 +89,7 @@ cronJobs:
   # a gap of two weeks, streams the full export (more than 13 GB) for about an hour.
   refresh-products:
     schedule: "30 5 * * *"
+    activeDeadlineSeconds: 14400
     command: [kitchen-atelier-refresh-products]
     env:
       APP_ENV: deploy
