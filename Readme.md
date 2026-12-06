@@ -26,7 +26,7 @@ make run
 | | Endpoint |
 |---|---|
 | Recipes | `GET/POST /v1/recipes`, `GET /v1/recipes/{id}/versions`, `GET/POST /v1/recipes/{id}/versions/{n}` |
-| Ingredients | `GET /v1/ingredients?q=...&limit=...&offset=...`, `source=ciqual` or `source=custom` keeps one source; `GET /v1/ingredients/{ciqual_code}`, `POST /v1/ingredients` |
+| Ingredients | `GET /v1/ingredients?q=...&limit=...&offset=...&source=...` pages through the picked sources: `source` repeats and takes `ciqual`, `custom` or `openfoodfacts` (default: `ciqual` and `custom`); store products follow the catalog, most scanned first, and a query reaches them from three letters; `GET /v1/ingredients/{ciqual_code}`, `POST /v1/ingredients` |
 | Store products | `GET /v1/products?q=heinz mayonnaise` (every word, in brand or name, most scanned first); `GET /v1/ingredients/off:{barcode}` reads one |
 | Health | `GET /actuator/health` (also `/health/liveness`, `/health/readiness`) |
 | Version | `GET /actuator/info` |

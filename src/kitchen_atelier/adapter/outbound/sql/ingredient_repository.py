@@ -13,6 +13,7 @@ from kitchen_atelier.adapter.outbound.sql.nutrition_json import (
 from kitchen_atelier.domain.ingredient.food import Food
 from kitchen_atelier.domain.ingredient.food_classification import FoodClassification
 from kitchen_atelier.domain.ingredient.food_identity import FoodIdentity
+from kitchen_atelier.domain.ingredient.food_source import FoodSource
 from kitchen_atelier.domain.ingredient.normalize_search import normalize_search
 
 SCHEMA: str = "kitchen"
@@ -29,14 +30,24 @@ class SqlIngredientRepository:
     def __init__(self, repository: AsyncRepository) -> None:
         self._repository = repository
 
-    async def search(self, query: str, limit: int = 20, *, source: str | None = None) -> list[Food]:
+    async def find(
+        self, text: str, sources: frozenset[FoodSource], limit: int, offset: int
+    ) -> list[Food]:
         rows = await self._repository.execute(
             f"SELECT {_COLUMNS} FROM {SCHEMA}.{TABLE} "
-            "WHERE name_search LIKE %s AND (%s::text IS NULL OR source = %s) "
-            "ORDER BY name_fr LIMIT %s",
-            (f"%{query}%", source, source, limit),
+            "WHERE name_search LIKE %s AND source = ANY(%s) "
+            "ORDER BY name_fr LIMIT %s OFFSET %s",
+            (f"%{text}%", _values(sources), limit, offset),
         )
         return [_to_food(row) for row in rows]
+
+    async def count(self, text: str, sources: frozenset[FoodSource]) -> int:
+        rows = await self._repository.execute(
+            f"SELECT count(*) AS total FROM {SCHEMA}.{TABLE} "
+            "WHERE name_search LIKE %s AND source = ANY(%s)",
+            (f"%{text}%", _values(sources)),
+        )
+        return rows[0]["total"]
 
     async def get(self, ciqual_code: str) -> Food | None:
         rows = await self._repository.execute(
@@ -51,17 +62,6 @@ class SqlIngredientRepository:
             (name_search,),
         )
         return _to_food(rows[0]) if rows else None
-
-    async def list_all(
-        self, limit: int = 50, offset: int = 0, *, source: str | None = None
-    ) -> list[Food]:
-        rows = await self._repository.execute(
-            f"SELECT {_COLUMNS} FROM {SCHEMA}.{TABLE} "
-            "WHERE (%s::text IS NULL OR source = %s) "
-            "ORDER BY name_fr LIMIT %s OFFSET %s",
-            (source, source, limit, offset),
-        )
-        return [_to_food(row) for row in rows]
 
     async def upsert_many(self, foods: Iterable[Food]) -> int:
         changed = 0
@@ -127,6 +127,10 @@ class SqlIngredientRepository:
             if rows:
                 changed += 1
         return changed
+
+
+def _values(sources: frozenset[FoodSource]) -> list[str]:
+    return sorted(source.value for source in sources)
 
 
 def _to_food(row: dict[str, Any]) -> Food:

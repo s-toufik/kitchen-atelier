@@ -26,7 +26,6 @@ _COLUMNS: str = (
     "kcal_per_100g, protein_per_100g, carb_per_100g, fat_per_100g, "
     "nutrition, popularity, modified_at, imported_at"
 )
-# Each column's type, in `_COLUMNS` order, for one array parameter per column.
 _ARRAY_TYPES: tuple[str, ...] = (
     "text[]",
     "text[]",
@@ -47,7 +46,6 @@ _UPDATED: str = ", ".join(
     f"{column} = EXCLUDED.{column}" for column in _COLUMNS.split(", ") if column != "code"
 )
 _NO_CLASSIFICATION: FoodClassification = FoodClassification("", "", "", "", "", "")
-# A search keeps to its first words: each one more is another pass over the trigram index.
 _MAX_WORDS: int = 6
 
 
@@ -55,15 +53,14 @@ class SqlProductRepository:
     def __init__(self, repository: AsyncRepository) -> None:
         self._repository = repository
 
-    async def search(self, query: str, limit: int) -> list[Food]:
+    async def search(self, query: str, limit: int, offset: int = 0) -> list[Food]:
         words = normalize_search(query).split()[:_MAX_WORDS]
-        if not words:
-            return []
         matches = " AND ".join("search_text LIKE %s" for _ in words)
+        where = f"WHERE {matches} " if words else ""
         rows = await self._repository.execute(
-            f"SELECT {_COLUMNS} FROM {TABLE} WHERE {matches} "
-            "ORDER BY popularity DESC, name LIMIT %s",
-            (*(f"%{_escape_like(word)}%" for word in words), limit),
+            f"SELECT {_COLUMNS} FROM {TABLE} {where}"
+            "ORDER BY popularity DESC, name LIMIT %s OFFSET %s",
+            (*(f"%{_escape_like(word)}%" for word in words), limit, offset),
         )
         return [_to_food(row) for row in rows]
 
@@ -74,7 +71,6 @@ class SqlProductRepository:
         return _to_food(rows[0]) if rows else None
 
     async def save_changes(self, changes: Sequence[ProductChange], imported_at: datetime) -> int:
-        # The latest word on each product wins: an export can list one twice, and a statement may touch a row once.
         latest = {change.barcode: change for change in changes}
         kept = [change.product for change in latest.values() if change.product is not None]
         dropped = [change.barcode for change in latest.values() if change.product is None]

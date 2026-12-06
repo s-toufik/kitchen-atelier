@@ -8,7 +8,7 @@ async def test_searches_store_products_with_the_query_tidied() -> None:
     products = await SearchProducts(repository).handle("  Heinz   Mayonnaise ", 5)
 
     assert [product.identity.name for product in products] == ["Mayonnaise"]
-    assert repository.queries == [("heinz mayonnaise", 5)]
+    assert repository.queries == [("heinz mayonnaise", 5, 0)]
 
 
 async def test_does_not_search_for_fewer_than_three_letters() -> None:
