@@ -4,6 +4,7 @@ from kitchen_atelier.domain.ingredient.food import Food
 
 # A store product shares the catalog's code space with CIQUAL foods: "off:" and its barcode.
 PRODUCT_PREFIX: str = "off:"
+MIN_SEARCH_LENGTH: int = 3
 
 
 def product_code(barcode: str) -> str:

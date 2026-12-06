@@ -8,9 +8,7 @@ from kitchen_atelier.domain.ingredient.store_product import ProductChange
 
 @runtime_checkable
 class ProductRepository(Protocol):
-    """The store products kept from Open Food Facts."""
-
-    async def search(self, query: str, limit: int) -> list[Food]: ...
+    async def search(self, query: str, limit: int, offset: int = 0) -> list[Food]: ...
 
     async def get(self, barcode: str) -> Food | None: ...
 

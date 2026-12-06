@@ -7,6 +7,7 @@ from kitchen_atelier.domain.ingredient.fatty_acids import FattyAcids
 from kitchen_atelier.domain.ingredient.food import Food
 from kitchen_atelier.domain.ingredient.food_classification import FoodClassification
 from kitchen_atelier.domain.ingredient.food_identity import FoodIdentity
+from kitchen_atelier.domain.ingredient.food_source import FoodSource
 from kitchen_atelier.domain.ingredient.macronutrients import Macronutrients
 from kitchen_atelier.domain.ingredient.minerals import Minerals
 from kitchen_atelier.domain.ingredient.normalize_search import normalize_search
@@ -88,13 +89,23 @@ class FakeIngredientRepository:
     def __init__(self) -> None:
         self.by_code: dict[str, Food] = {}
 
-    async def search(self, query: str, limit: int = 20, *, source: str | None = None) -> list[Food]:
-        matches = [
-            food
-            for food in self.by_code.values()
-            if query in normalize_search(food.identity.name) and source in (None, food.source)
-        ]
-        return matches[:limit]
+    async def find(
+        self, text: str, sources: frozenset[FoodSource], limit: int, offset: int
+    ) -> list[Food]:
+        return self._matching(text, sources)[offset : offset + limit]
+
+    async def count(self, text: str, sources: frozenset[FoodSource]) -> int:
+        return len(self._matching(text, sources))
+
+    def _matching(self, text: str, sources: frozenset[FoodSource]) -> list[Food]:
+        return sorted(
+            (
+                food
+                for food in self.by_code.values()
+                if text in normalize_search(food.identity.name) and food.source in sources
+            ),
+            key=lambda food: food.identity.name,
+        )
 
     async def get(self, ciqual_code: str) -> Food | None:
         return self.by_code.get(ciqual_code)
@@ -104,15 +115,6 @@ class FakeIngredientRepository:
             if normalize_search(food.identity.name) == name_search:
                 return food
         return None
-
-    async def list_all(
-        self, limit: int = 50, offset: int = 0, *, source: str | None = None
-    ) -> list[Food]:
-        ordered = sorted(
-            (food for food in self.by_code.values() if source in (None, food.source)),
-            key=lambda food: food.identity.name,
-        )
-        return ordered[offset : offset + limit]
 
     async def upsert_many(self, foods: Iterable[Food]) -> int:
         changed = 0
@@ -140,19 +142,17 @@ def make_product(
 
 
 class FakeProductRepository:
-    """The products table: what was saved, with when each import last saw it."""
-
     def __init__(self, products: list[StoreProduct] | None = None) -> None:
         self.saved: dict[str, tuple[StoreProduct, datetime]] = {
             product.barcode: (product, datetime(2026, 1, 1, tzinfo=UTC))
             for product in products or []
         }
-        self.queries: list[tuple[str, int]] = []
+        self.queries: list[tuple[str, int, int]] = []
         self.batches: list[int] = []
 
-    async def search(self, query: str, limit: int) -> list[Food]:
-        self.queries.append((query, limit))
-        return [product.food for product, _ in self.saved.values()][:limit]
+    async def search(self, query: str, limit: int, offset: int = 0) -> list[Food]:
+        self.queries.append((query, limit, offset))
+        return [product.food for product, _ in self.saved.values()][offset : offset + limit]
 
     async def get(self, barcode: str) -> Food | None:
         entry = self.saved.get(barcode)

@@ -10,6 +10,7 @@ from kitchen_atelier.domain.ingredient.fatty_acids import FattyAcids
 from kitchen_atelier.domain.ingredient.food import Food
 from kitchen_atelier.domain.ingredient.food_classification import FoodClassification
 from kitchen_atelier.domain.ingredient.food_identity import FoodIdentity
+from kitchen_atelier.domain.ingredient.food_source import FoodSource
 from kitchen_atelier.domain.ingredient.macronutrients import Macronutrients
 from kitchen_atelier.domain.ingredient.minerals import Minerals
 from kitchen_atelier.domain.ingredient.normalize_search import normalize_search
@@ -17,7 +18,7 @@ from kitchen_atelier.domain.ingredient.nutritional_composition import Nutritiona
 from kitchen_atelier.domain.ingredient.sugars import Sugars
 from kitchen_atelier.domain.ingredient.vitamins import Vitamins
 
-CUSTOM_SOURCE: str = "custom"
+CUSTOM_SOURCE: str = FoodSource.CUSTOM.value
 _NO_CLASSIFICATION = FoodClassification("", "", "", "", "", "")
 
 

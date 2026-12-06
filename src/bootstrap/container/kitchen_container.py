@@ -13,12 +13,12 @@ from kitchen_atelier.application.port.outbound.ingredient_repository_port import
 )
 from kitchen_atelier.application.port.outbound.product_repository_port import ProductRepository
 from kitchen_atelier.application.port.outbound.recipe_repository_port import RecipeRepository
+from kitchen_atelier.application.use_case.browse_ingredients import BrowseIngredients
 from kitchen_atelier.application.use_case.create_recipe import CreateRecipe
 from kitchen_atelier.application.use_case.delete_recipe import DeleteRecipe
 from kitchen_atelier.application.use_case.get_ingredient import GetIngredient
 from kitchen_atelier.application.use_case.get_or_create_ingredient import GetOrCreateIngredient
 from kitchen_atelier.application.use_case.get_recipe_version import GetRecipeVersion
-from kitchen_atelier.application.use_case.list_ingredients import ListIngredients
 from kitchen_atelier.application.use_case.list_recipe_versions import ListRecipeVersions
 from kitchen_atelier.application.use_case.list_recipes import ListRecipes
 from kitchen_atelier.application.use_case.refresh_ingredient_catalog import (
@@ -26,7 +26,6 @@ from kitchen_atelier.application.use_case.refresh_ingredient_catalog import (
 )
 from kitchen_atelier.application.use_case.refresh_product_catalog import RefreshProductCatalog
 from kitchen_atelier.application.use_case.save_recipe_version import SaveRecipeVersion
-from kitchen_atelier.application.use_case.search_ingredients import SearchIngredients
 from kitchen_atelier.application.use_case.search_products import SearchProducts
 from src import (
     APPLICATION_AUTHORS_EMAIL,
@@ -82,12 +81,10 @@ class KitchenContainer(KitchenDI):
         return DeleteRecipe(_booted(self._recipe_repository))
 
     @cached_property
-    def search_ingredients(self) -> SearchIngredients:
-        return SearchIngredients(_booted(self._ingredient_repository))
-
-    @cached_property
-    def list_ingredients(self) -> ListIngredients:
-        return ListIngredients(_booted(self._ingredient_repository))
+    def browse_ingredients(self) -> BrowseIngredients:
+        return BrowseIngredients(
+            _booted(self._ingredient_repository), _booted(self._product_repository)
+        )
 
     @cached_property
     def get_ingredient(self) -> GetIngredient:

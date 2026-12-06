@@ -13,6 +13,9 @@ from pycraftcore.web_fastapi import actuator_router, create_app, detail_handler
 
 from bootstrap.application.fastapi.router.ingredient_router import ingredient_router
 from bootstrap.application.fastapi.router.recipe_router import recipe_router
+from kitchen_atelier.application.port.inbound.browse_ingredients_port import (
+    BrowseIngredientsPort,
+)
 from kitchen_atelier.application.port.inbound.create_recipe_port import CreateRecipePort
 from kitchen_atelier.application.port.inbound.delete_recipe_port import DeleteRecipePort
 from kitchen_atelier.application.port.inbound.get_ingredient_port import GetIngredientPort
@@ -20,16 +23,12 @@ from kitchen_atelier.application.port.inbound.get_or_create_ingredient_port impo
     GetOrCreateIngredientPort,
 )
 from kitchen_atelier.application.port.inbound.get_recipe_version_port import GetRecipeVersionPort
-from kitchen_atelier.application.port.inbound.list_ingredients_port import ListIngredientsPort
 from kitchen_atelier.application.port.inbound.list_recipe_versions_port import (
     ListRecipeVersionsPort,
 )
 from kitchen_atelier.application.port.inbound.list_recipes_port import ListRecipesPort
 from kitchen_atelier.application.port.inbound.save_recipe_version_port import (
     SaveRecipeVersionPort,
-)
-from kitchen_atelier.application.port.inbound.search_ingredients_port import (
-    SearchIngredientsPort,
 )
 from kitchen_atelier.application.port.inbound.search_products_port import SearchProductsPort
 from kitchen_atelier.domain.recipe.exception.recipe_not_found import RecipeNotFound
@@ -56,8 +55,7 @@ def create_fastapi_api(
     list_recipe_versions: Callable[[], ListRecipeVersionsPort],
     list_recipes: Callable[[], ListRecipesPort],
     delete_recipe: Callable[[], DeleteRecipePort],
-    search_ingredients: Callable[[], SearchIngredientsPort],
-    list_ingredients: Callable[[], ListIngredientsPort],
+    browse_ingredients: Callable[[], BrowseIngredientsPort],
     get_or_create_ingredient: Callable[[], GetOrCreateIngredientPort],
     get_ingredient: Callable[[], GetIngredientPort],
     search_products: Callable[[], SearchProductsPort],
@@ -76,8 +74,7 @@ def create_fastapi_api(
                 delete_recipe,
             ),
             ingredient_router(
-                search_ingredients,
-                list_ingredients,
+                browse_ingredients,
                 get_or_create_ingredient,
                 get_ingredient,
                 search_products,

@@ -2,16 +2,19 @@ import json
 from decimal import Decimal
 
 from kitchen_atelier.adapter.outbound.sql.ingredient_repository import (
+    SqlIngredientRepository,
     _nutrition_from_json,
     _nutrition_to_json,
 )
 from kitchen_atelier.domain.ingredient.energy import Energy
 from kitchen_atelier.domain.ingredient.fatty_acids import FattyAcids
+from kitchen_atelier.domain.ingredient.food_source import FoodSource
 from kitchen_atelier.domain.ingredient.macronutrients import Macronutrients
 from kitchen_atelier.domain.ingredient.minerals import Minerals
 from kitchen_atelier.domain.ingredient.nutritional_composition import NutritionalComposition
 from kitchen_atelier.domain.ingredient.sugars import Sugars
 from kitchen_atelier.domain.ingredient.vitamins import Vitamins
+from tests.support.recording_database import RecordingDatabase
 
 
 def _composition() -> NutritionalComposition:
@@ -52,3 +55,24 @@ def test_decodes_a_missing_section_as_all_absent_nutrients() -> None:
         minerals=Minerals(),
         vitamins=Vitamins(),
     )
+
+
+async def test_finds_a_page_of_the_picked_sources_by_name() -> None:
+    database = RecordingDatabase([])
+    sources = frozenset({FoodSource.CUSTOM, FoodSource.CIQUAL})
+
+    await SqlIngredientRepository(database).find("oignon", sources, 50, 100)
+
+    query, parameters = database.statements[0]
+    assert "WHERE name_search LIKE %s AND source = ANY(%s)" in query
+    assert query.endswith("ORDER BY name_fr LIMIT %s OFFSET %s")
+    assert parameters == ("%oignon%", ["ciqual", "custom"], 50, 100)
+
+
+async def test_counts_what_the_picked_sources_hold() -> None:
+    database = RecordingDatabase([{"total": 3}])
+
+    total = await SqlIngredientRepository(database).count("", frozenset({FoodSource.CIQUAL}))
+
+    assert total == 3
+    assert database.statements[0][1] == ("%%", ["ciqual"])

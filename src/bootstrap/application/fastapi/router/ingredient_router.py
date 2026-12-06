@@ -10,15 +10,15 @@ from bootstrap.application.fastapi.schema.ingredient_schema import (
     IngredientSchema,
     ProductListSchema,
 )
+from kitchen_atelier.application.port.inbound.browse_ingredients_port import (
+    BrowseIngredientsPort,
+)
 from kitchen_atelier.application.port.inbound.get_ingredient_port import GetIngredientPort
 from kitchen_atelier.application.port.inbound.get_or_create_ingredient_port import (
     GetOrCreateIngredientPort,
 )
-from kitchen_atelier.application.port.inbound.list_ingredients_port import ListIngredientsPort
-from kitchen_atelier.application.port.inbound.search_ingredients_port import (
-    SearchIngredientsPort,
-)
 from kitchen_atelier.application.port.inbound.search_products_port import SearchProductsPort
+from kitchen_atelier.domain.ingredient.food_source import CATALOG_SOURCES, FoodSource
 
 INGREDIENT_TAG: str = "Ingredients"
 INGREDIENTS_PATH: str = "/v1/ingredients"
@@ -27,8 +27,7 @@ PRODUCTS_PATH: str = "/v1/products"
 
 
 def ingredient_router(
-    search_ingredients: Callable[[], SearchIngredientsPort],
-    list_ingredients: Callable[[], ListIngredientsPort],
+    browse_ingredients: Callable[[], BrowseIngredientsPort],
     get_or_create_ingredient: Callable[[], GetOrCreateIngredientPort],
     get_ingredient: Callable[[], GetIngredientPort],
     search_products: Callable[[], SearchProductsPort],
@@ -43,16 +42,14 @@ def ingredient_router(
         return ProductListSchema.from_domain(await search_products().handle(query, limit))
 
     @router.get(INGREDIENTS_PATH)
-    async def list_or_search(
-        query: str | None = Query(default=None, alias="q"),
+    async def browse(
+        query: str = Query(default="", alias="q"),
         limit: int = Query(default=20, ge=1, le=200),
         offset: int = Query(default=0, ge=0),
-        source: str | None = Query(default=None),
+        source: list[FoodSource] | None = Query(default=None),
     ) -> IngredientListSchema:
-        if query:
-            ingredients = await search_ingredients().handle(query, limit, source=source)
-        else:
-            ingredients = await list_ingredients().handle(limit, offset, source=source)
+        sources = frozenset(source) if source else CATALOG_SOURCES
+        ingredients = await browse_ingredients().handle(query, sources, limit, offset)
         return IngredientListSchema.from_domain(ingredients)
 
     @router.post(INGREDIENTS_PATH, status_code=201)

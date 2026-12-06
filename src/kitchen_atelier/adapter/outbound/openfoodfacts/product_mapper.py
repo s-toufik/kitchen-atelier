@@ -10,6 +10,7 @@ from kitchen_atelier.domain.ingredient.fatty_acids import FattyAcids
 from kitchen_atelier.domain.ingredient.food import Food
 from kitchen_atelier.domain.ingredient.food_classification import FoodClassification
 from kitchen_atelier.domain.ingredient.food_identity import FoodIdentity
+from kitchen_atelier.domain.ingredient.food_source import FoodSource
 from kitchen_atelier.domain.ingredient.macronutrients import Macronutrients
 from kitchen_atelier.domain.ingredient.minerals import Minerals
 from kitchen_atelier.domain.ingredient.nutritional_composition import NutritionalComposition
@@ -21,7 +22,7 @@ from kitchen_atelier.domain.ingredient.store_product import (
 from kitchen_atelier.domain.ingredient.sugars import Sugars
 from kitchen_atelier.domain.ingredient.vitamins import Vitamins
 
-SOURCE: str = "openfoodfacts"
+SOURCE: str = FoodSource.OPEN_FOOD_FACTS.value
 SOURCE_VERSION: str = "Open Food Facts"
 
 # Open Food Facts' own checks for a nutrition table that contradicts itself.

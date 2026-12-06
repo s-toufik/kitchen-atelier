@@ -26,14 +26,14 @@ make run
 | | Endpoint |
 |---|---|
 | Recipes | `GET/POST /v1/recipes`, `GET /v1/recipes/{id}/versions`, `GET/POST /v1/recipes/{id}/versions/{n}` |
-| Ingredients | `GET /v1/ingredients?q=...&limit=...&offset=...`, `source=ciqual` or `source=custom` keeps one source; `GET /v1/ingredients/{ciqual_code}`, `POST /v1/ingredients` |
+| Ingredients | `GET /v1/ingredients?q=...&limit=...&offset=...&source=...` pages through the picked sources: `source` repeats and takes `ciqual`, `custom` or `openfoodfacts` (default: `ciqual` and `custom`); store products follow the catalog, most scanned first, and a query reaches them from three letters; `GET /v1/ingredients/{ciqual_code}`, `POST /v1/ingredients` |
 | Store products | `GET /v1/products?q=heinz mayonnaise` (every word, in brand or name, most scanned first); `GET /v1/ingredients/off:{barcode}` reads one |
 | Health | `GET /actuator/health` (also `/health/liveness`, `/health/readiness`) |
 | Version | `GET /actuator/info` |
 
 Refresh the ingredient catalog by hand with `make refresh_ingredients`; in the homelab it runs as a weekly CronJob (CIQUAL's dataset changes rarely). It reads Ciqual 2025 (3,484 foods) from Zenodo; `CIQUAL_DATASET_URL` names either one spreadsheet file, or the XML edition with `{table}` in place of each file's name (`const`, `alim`, `alim_grp`, `compo`). If that fails, the refresh falls back to the Ciqual 2020 spreadsheet (`CIQUAL_FALLBACK_DATASET_URL`). Each food records its edition, e.g. "Ciqual 2025", taken from the year in the address.
 
-Refresh the store products with `make refresh_products`; in the homelab it runs as a nightly CronJob. The first run, a run after a gap of more than two weeks, or `make refresh_products FULL=1`, reads the full export (more than 13 GB, streamed, about an hour); every other run reads only the daily change files since the latest product (about 20 MB a day). It keeps the products sold in `OPEN_FOOD_FACTS_COUNTRY` (default `france`) from the exports at `OPEN_FOOD_FACTS_EXPORT_URL` (default `https://static.openfoodfacts.org/data`). Searches never call Open Food Facts. The table, `kitchen.products`, comes from homelab-infra's migration `011_create_kitchen_products.sql`.
+Refresh the store products with `make refresh_products`; in the homelab it runs as a nightly CronJob. The first run, a run after a gap of more than two weeks, or `make refresh_products FULL=1`, reads the full export (more than 13 GB, streamed, about an hour); every other run reads only the daily change files since the latest product (about 20 MB a day). A run logs its progress every 100,000 products saved; the homelab's CronJob allows it four hours. It keeps the products sold in `OPEN_FOOD_FACTS_COUNTRY` (default `france`) from the exports at `OPEN_FOOD_FACTS_EXPORT_URL` (default `https://static.openfoodfacts.org/data`). Searches never call Open Food Facts. The table, `kitchen.products`, comes from homelab-infra's migration `011_create_kitchen_products.sql`.
 
 Each ingredient in an answer carries its usual weights, `grams_per_piece` and `density` (g/ml), which a recipe line copies so its spoons, pieces and volumes are weighed for that ingredient.
 
