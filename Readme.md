@@ -49,8 +49,9 @@ Store products contain data from [Open Food Facts](https://world.openfoodfacts.o
 
 ## Working on it
 
-Hexagonal layout, same shape as `agent-runtime` / `agent-toolbox`: `domain` has no framework dependencies at all (enforced by `tests/architecture`), `application` holds the ports and use cases, `adapter` holds everything that talks to Postgres, MongoDB and the CIQUAL and Open Food Facts ingestion pipelines, and `bootstrap` wires it all into a FastAPI app via `pycraftcore`'s configuration/DI conventions.
+Hexagonal layout, same shape as `agent-runtime` / `agent-toolbox`: `domain` has no framework dependencies at all (enforced by the import-linter contracts in `.importlinter`, at the project's root, run by `make imports`, `make check`, pre-commit and CI), `application` holds the ports and use cases, `adapter` holds everything that talks to Postgres, MongoDB and the CIQUAL and Open Food Facts ingestion pipelines, and `bootstrap` wires it all into a FastAPI app via `pycraftcore`'s configuration/DI conventions.
 
 ```bash
-make check   # lint + typecheck + test
+make check   # lint + import contracts + typecheck + test
+make imports # the import-linter contracts in .importlinter
 ```
