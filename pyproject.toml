@@ -54,6 +54,7 @@ dev = [
     "ruff",
     "ty",
     "pre-commit",
+    "import-linter>=2.17",
 ]
 
 [tool.setuptools.packages.find]
@@ -86,3 +87,47 @@ exclude = [".venv", "tests"]
 Homepage = "https://github.com/s-toufik/kitchen-atelier"
 Repository = "https://github.com/s-toufik/kitchen-atelier"
 Issues = "https://github.com/s-toufik/kitchen-atelier/issues"
+
+[tool.importlinter]
+root_packages = ["kitchen_atelier", "bootstrap", "pycraftcore"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The hexagon's layers: adapter, then application, then domain"
+type = "layers"
+containers = ["kitchen_atelier"]
+layers = ["adapter", "application", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "The hexagon never imports the composition root"
+type = "forbidden"
+source_modules = ["kitchen_atelier"]
+forbidden_modules = ["bootstrap"]
+
+[[tool.importlinter.contracts]]
+name = "Web frameworks live only in the composition root's application"
+type = "forbidden"
+source_modules = ["kitchen_atelier", "bootstrap"]
+forbidden_modules = ["fastapi", "starlette"]
+ignore_imports = [
+    "bootstrap.application -> fastapi",
+    "bootstrap.application -> starlette",
+    "bootstrap.application.** -> fastapi",
+    "bootstrap.application.** -> starlette",
+]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The domain imports no framework and no pycraftcore"
+type = "forbidden"
+source_modules = ["kitchen_atelier.domain"]
+forbidden_modules = ["fastapi", "starlette", "pydantic", "pymongo", "httpx", "pycraftcore", "sqlalchemy"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The application imports no transport or storage framework"
+type = "forbidden"
+source_modules = ["kitchen_atelier.application"]
+forbidden_modules = ["fastapi", "starlette", "uvicorn", "granian", "pymongo", "httpx", "sqlalchemy"]
+allow_indirect_imports = true
