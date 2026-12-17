@@ -20,7 +20,6 @@ class IngredientLine:
     carb_per_100g: float
     fat_per_100g: float
     ingredient_ref_id: str | None = None
-    # The ingredient's own weights, saved with the line: one piece in grams, and grams per ml for spoons and volumes.
     grams_per_piece: float | None = None
     density: float | None = None
 

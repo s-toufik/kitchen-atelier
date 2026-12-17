@@ -58,7 +58,7 @@ def recipe_router(
             recipe_id, request.based_on_version, request.draft.to_domain()
         )
         if version.version_number == request.based_on_version:
-            response.status_code = 200  # nothing changed: the latest version, as it was
+            response.status_code = 200
         return RecipeVersionSchema.from_domain(version)
 
     @router.get(RECIPES_PATH + "/{recipe_id}/versions/{version_number}")

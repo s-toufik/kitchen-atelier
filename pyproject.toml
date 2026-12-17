@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kitchen-atelier"
-version = "0.5.0"
+version = "1.0.0"
 authors = [
-    { name = "Toufik Saouchi", email = "toufik.saouchi@gmail.com" },
+    { name = "Toufik Saouchi" },
 ]
-description = "Recipe and nutrition studio -- versioned recipes in MongoDB, a French ingredient/macro catalog in PostgreSQL"
+description = "Recipe and nutrition studio: versioned recipes, a French ingredient catalog and store products, in PostgreSQL"
 readme = "Readme.md"
 requires-python = ">=3.14"
-keywords = ["recipes", "nutrition", "ciqual", "fastapi", "mongodb", "postgresql", "asyncio"]
+keywords = ["recipes", "nutrition", "ciqual", "fastapi", "postgresql", "asyncio"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: AsyncIO",
@@ -28,10 +28,9 @@ dependencies = [
     "granian",
     "uvloop",
     "fastapi",
-    "pycraftcore[application_configuration,file_handler,http,logger,repository,resilient_http,retry,telemetry,web_fastapi]>=7.1.1",
+    "pycraftcore[application_configuration,file_handler,http,logger,migration,oidc,repository,resilient_http,retry,telemetry,web_fastapi]>=9.1.0",
     "pydantic>=2",
     "python-dotenv",
-    "pymongo",
     "httpx",
     "opentelemetry-instrumentation-fastapi>=0.66b2",
 ]
@@ -60,9 +59,6 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
-#[tool.uv.sources]
-#pycraftcore = { path = "../pycraftcore", editable = true }
-
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
@@ -75,8 +71,8 @@ target-version = "py314"
 [tool.ruff.lint]
 select = ["E", "F", "UP", "I"]
 ignore = [
-    "E501",   # line length, handled by the formatter
-    "BLE001", # blind exception, deliberate at adapter boundaries
+    "E501",
+    "BLE001",
 ]
 
 [tool.ty.src]

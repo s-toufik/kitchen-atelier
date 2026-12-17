@@ -16,7 +16,6 @@ from kitchen_atelier.adapter.outbound.ingestion.ciqual_row_mapper import (
 from kitchen_atelier.adapter.outbound.ingestion.ciqual_xml import ciqual_xml_rows
 from kitchen_atelier.domain.ingredient.food import Food
 
-# A dataset URL with this placeholder names the XML edition: one file per table (const, alim, alim_grp, compo).
 XML_TABLE: str = "{table}"
 
 _SUPPORTED_EXTENSIONS: tuple[str, ...] = ("csv", "xlsx", "xls", "parquet")
@@ -124,7 +123,6 @@ class HttpIngredientSource:
             const = await _download(client, table("const"))
             alim = await _download(client, table("alim"))
             groups = await _download_if_there(client, table("alim_grp"))
-            # The values file runs to tens of megabytes: it goes to disk, then is read as a stream.
             with tempfile.TemporaryFile() as compo:
                 async with client.stream("GET", table("compo")) as response:
                     response.raise_for_status()

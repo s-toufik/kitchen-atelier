@@ -180,8 +180,6 @@ class FakeProductRepository:
 
 
 class FakeProductSource:
-    """Open Food Facts' exports: every product, and the daily changes reaching back to `oldest`."""
-
     def __init__(
         self,
         everything: list[ProductChange],

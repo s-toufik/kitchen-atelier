@@ -21,7 +21,6 @@ SOURCE_VERSION: str = "Ciqual 2020"
 
 
 def source_version_of(url: str) -> str:
-    """The table's edition, from the year in its download address ("…_2025_11_03.xml" → "Ciqual 2025")."""
     year = re.search(r"(?<!\d)(20\d\d)(?!\d)", url)
     return f"Ciqual {year.group(1)}" if year else SOURCE_VERSION
 
