@@ -1,9 +1,3 @@
-"""Open Food Facts' JSON exports: the full one (every product, refreshed nightly) and the daily changes.
-
-Both are gzipped JSON lines, one product document per line, read as a stream: the full export runs to more than
-13 GB, so it is never held whole, on disk or in memory.
-"""
-
 import json
 import re
 import zlib
@@ -25,8 +19,6 @@ _DELTA_FILE = re.compile(r"openfoodfacts_products_(\d+)_(\d+)\.json\.gz")
 
 @dataclass(frozen=True, slots=True, order=True)
 class DeltaFile:
-    """The products changed between two moments, in Unix seconds."""
-
     start: int
     end: int
     name: str
@@ -46,7 +38,6 @@ class OpenFoodFactsExport:
         self._logger = logger
         self._user_agent = user_agent
         self._country_tag = f"en:{country}"
-        # Most of the export is sold elsewhere: lines without the country's tag are skipped unparsed.
         self._country_marker = json.dumps(self._country_tag).encode()
         self._transport = transport
 
@@ -92,7 +83,7 @@ class OpenFoodFactsExport:
             return None
         try:
             return product_change(product, self._country_tag)
-        except Exception as error:  # one malformed product among millions must not end the import
+        except Exception as error:
             self._logger.warning(
                 f"Skipped Open Food Facts product {product.get('code')!r}: {error!r}"
             )
@@ -105,7 +96,6 @@ class OpenFoodFactsExport:
             response.raise_for_status()
             async for chunk in response.aiter_bytes():
                 if gunzip is None:
-                    # The files are gzipped; a server that compressed them in transit has already unpacked them.
                     gunzip = _Gunzip(enabled=chunk[:2] == _GZIP_MAGIC)
                 pending += gunzip.feed(chunk)
                 *lines, pending = pending.split(b"\n")
@@ -131,8 +121,6 @@ _GZIP_MAGIC: bytes = b"\x1f\x8b"
 
 
 class _Gunzip:
-    """Unpacks gzip as it arrives, member after member, or passes the bytes through when they are not gzip."""
-
     def __init__(self, *, enabled: bool) -> None:
         self._decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS) if enabled else None
 
@@ -140,7 +128,6 @@ class _Gunzip:
         if self._decompressor is None:
             return chunk
         data = self._decompressor.decompress(chunk)
-        # A gzip file may hold several members one after another: each starts afresh.
         while self._decompressor.eof and self._decompressor.unused_data:
             rest = self._decompressor.unused_data
             self._decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)

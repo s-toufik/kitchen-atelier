@@ -9,8 +9,7 @@ application_configuration:
 
   connector:
     database:
-      postgres: ${connector.postgres}
-      mongodb: ${connector.mongodb}
+      postgresql: ${connector.postgresql}
     telemetry:
       open_telemetry: ${connector.telemetry}
     api:
@@ -19,6 +18,4 @@ application_configuration:
       openfoodfacts: ${connector.openfoodfacts}
 
   operation:
-    ingredients: ${operation.ingredients}
-    recipes: ${operation.recipes}
-    refresh_ciqual: ${operation.refresh_ciqual}
+    kitchen: ${operation.kitchen}

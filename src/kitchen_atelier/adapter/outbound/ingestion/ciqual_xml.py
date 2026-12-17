@@ -1,15 +1,7 @@
-"""The CIQUAL table as ANSES publishes it in XML: one file per table, joined back into spreadsheet-like rows.
-
-`const` names the constituents ("Energie, Règlement UE N° 1169/2011 (kcal/100 g)", …), `alim` lists the foods,
-`alim_grp` names their groups and `compo` holds one value per food and constituent. Each row comes out keyed by
-the same column names as the spreadsheet edition, so `CiqualRowMapper` reads either.
-"""
-
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from typing import IO, Any
 
-# The food columns, in the spreadsheet's order; constituents follow in the order `const` lists them.
 _FOOD_COLUMNS: tuple[str, ...] = (
     "alim_code",
     "alim_nom_fr",
@@ -28,7 +20,6 @@ _GROUP_LEVELS: tuple[tuple[str, str], ...] = (
 def ciqual_xml_rows(
     const: bytes, alim: bytes, compo: IO[bytes], groups: bytes | None = None
 ) -> tuple[list[str], list[dict[str, Any]]]:
-    """The table's header and rows, one row per food."""
     constituents: dict[str, str] = {}
     for record in _records(const):
         code, name = record.get("const_code"), record.get("const_nom_fr")
@@ -67,13 +58,11 @@ def _group_names(records: Iterable[dict[str, str | None]]) -> dict[tuple[str, st
 
 
 def _records(content: bytes) -> list[dict[str, str | None]]:
-    """Each record of a small table file: its fields' trimmed text, None when missing."""
     root = ET.fromstring(content)
     return [{field.tag: _text(field) for field in record} for record in root]
 
 
 def _elements(stream: IO[bytes], tag: str) -> Iterable[ET.Element]:
-    # `compo` runs to tens of megabytes: read it as a stream and drop each record once used.
     events = ET.iterparse(stream, events=("start", "end"))
     _, root = next(events)
     for event, element in events:

@@ -7,7 +7,6 @@ from kitchen_atelier.domain.ingredient.portion import portion_of
 
 
 class IngredientSchema(BaseModel):
-    # The catalog code: a CIQUAL code, or "off:" and the barcode for a store product.
     ciqual_code: str
     name_fr: str
     scientific_name: str | None
@@ -20,7 +19,6 @@ class IngredientSchema(BaseModel):
     source: str
     source_version: str
     nutrition: NutritionalComposition
-    # Usual weights for a recipe line: one piece in grams, grams per ml for spoons and volumes.
     grams_per_piece: float | None = None
     density: float | None = None
 

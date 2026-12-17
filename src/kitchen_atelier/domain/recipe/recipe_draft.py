@@ -43,7 +43,6 @@ class RecipeDraft:
             raise ValueError("prep/cook time must be 0 or more")
         if not self.ingredients:
             raise ValueError("a recipe draft needs at least one ingredient")
-        # The method may come later: a recipe can be saved with its ingredients alone.
 
     def nutrition(self) -> NutritionTotals:
         return totals_of(self.ingredients)

@@ -15,5 +15,4 @@ class Food:
     source: str
     source_version: str
     updated_at: datetime
-    # One serving as its label states it, in grams; only store products have one.
     serving_grams: Decimal | None = None

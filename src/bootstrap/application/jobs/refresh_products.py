@@ -1,9 +1,3 @@
-"""Bring the store products up to date from Open Food Facts' JSON exports.
-
-Without products yet, after a gap the daily changes no longer cover, or with --full, it reads the full export
-(more than 13 GB, streamed); otherwise only the daily changes since the last import.
-"""
-
 import argparse
 import asyncio
 import sys
@@ -29,7 +23,9 @@ async def _run(full: bool) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Bring the store products up to date from Open Food Facts' exports"
+    )
     parser.add_argument(
         "--full", action="store_true", help="read the full export, not the daily changes"
     )

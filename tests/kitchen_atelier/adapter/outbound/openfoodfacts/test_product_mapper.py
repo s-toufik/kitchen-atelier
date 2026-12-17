@@ -9,7 +9,6 @@ def _nutrient(value: float, unit: str = "g") -> dict[str, Any]:
     return {"value": value, "unit": unit, "source": "packaging", "source_per": "100g"}
 
 
-# A product as the exports now give it: nutrition per 100 g under `nutrition.aggregated_set`, each value with its unit.
 HEINZ: dict[str, Any] = {
     "_id": "8715700116648",
     "code": "8715700116648",
@@ -126,7 +125,6 @@ def _with_nutrients(changed: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_reads_an_impossible_number_as_missing() -> None:
-    # A label typed wrong can say 1e+30: more digits than a decimal rounds to the cent.
     kept = product_change(_with_nutrients({"sugars": _nutrient(1e30)}), "en:france")
     dropped = product_change(_with_nutrients({"fat": _nutrient(1e30)}), "en:france")
 

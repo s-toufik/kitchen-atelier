@@ -3,6 +3,13 @@ server:
     name: kitchen-atelier
     type: asgi
     base_path: ${oc.env:WEB_BASE_PATH,""}
+    root_path: ${oc.env:APP_ROOT_PATH,""}
     docs: ${oc.env:WEB_DOCS,false}
-    cors_origins: ["*"]
-    parameters: {}
+    cors_origins: []
+    parameters:
+      product_country: ${oc.env:OPEN_FOOD_FACTS_COUNTRY,france}
+      resource_server:
+        issuer: ${oc.env:OIDC_ISSUER}
+        jwks_url: ${oc.env:OIDC_JWKS_URL}
+        audience: ${oc.env:OIDC_AUDIENCE,homelab-api}
+        required_role: ${oc.env:APP_REQUIRED_ROLE,""}

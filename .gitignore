@@ -1,8 +1,6 @@
-# Mac
 .DS_Store
 **/.DS_Store
 
-# Python-generated files
 __pycache__/
 *.pyc
 *.py[oc]
@@ -12,22 +10,17 @@ wheels/
 .coverage
 *.egg-info
 
-# Virtual environments
 .venv
 
-# env
 .env
 
-# IDEs
 .idea/
 .vscode
 
-# Dev
 .hypothesis
 .pytest_cache
 .ruff_cache
 .mypy_cache
 
-# ingredient dataset downloads (fetched by the refresh job, not committed)
 /tmp
 *.csv
