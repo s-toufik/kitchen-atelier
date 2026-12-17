@@ -2,12 +2,15 @@ from functools import cached_property
 
 from pycraftcore.application_configuration import ApplicationConfiguration
 from pycraftcore.application_configuration.model import AsgiServer
+from pycraftcore.jwt import TokenVerifier
 from pycraftcore.logger.port import Logger
 from pycraftcore.web.actuator import Actuator
 
+from bootstrap.configuration.server_parameters import ServerParameters
 from bootstrap.di.kitchen_di import KitchenDI
 from kitchen_atelier.adapter.outbound.sql.ingredient_repository import SqlIngredientRepository
 from kitchen_atelier.adapter.outbound.sql.product_repository import SqlProductRepository
+from kitchen_atelier.adapter.outbound.sql.recipe_repository import SqlRecipeRepository
 from kitchen_atelier.application.port.outbound.ingredient_repository_port import (
     IngredientRepository,
 )
@@ -34,7 +37,6 @@ from src import (
     APPLICATION_VERSION,
 )
 
-SERVER_NAME: str = "kitchen-atelier"
 NOT_BOOTED: str = "The kitchen container is not booted"
 
 
@@ -54,7 +56,15 @@ class KitchenContainer(KitchenDI):
 
     @property
     def server(self) -> AsgiServer:
-        return self._configuration.server.asgi(SERVER_NAME)
+        return self._server
+
+    @property
+    def server_parameters(self) -> ServerParameters:
+        return self._server_parameters
+
+    @property
+    def token_verifier(self) -> TokenVerifier:
+        return self._token_verifier
 
     @cached_property
     def create_recipe(self) -> CreateRecipe:
@@ -127,7 +137,7 @@ class KitchenContainer(KitchenDI):
         postgres = await self._postgres_repository()
         self._ingredient_repository = SqlIngredientRepository(postgres)
         self._product_repository = SqlProductRepository(postgres)
-        self._recipe_repository = await self._mongo_recipe_repository()
+        self._recipe_repository = SqlRecipeRepository(postgres)
         await self._start_factories()
         self._ready = True
         self.logging.info("Kitchen Atelier container booted")
@@ -135,6 +145,7 @@ class KitchenContainer(KitchenDI):
     async def stop(self) -> None:
         self._ready = False
         await self._stop_factories()
+        await self._close_identity()
         await self._shutdown_telemetry()
         self.logging.info("Kitchen Atelier container shut down")
 

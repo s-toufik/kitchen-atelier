@@ -49,7 +49,6 @@ forbidden_modules =
     fastapi
     starlette
     pydantic
-    pymongo
     httpx
     pycraftcore
     sqlalchemy
@@ -65,7 +64,6 @@ forbidden_modules =
     starlette
     uvicorn
     granian
-    pymongo
     httpx
     sqlalchemy
 allow_indirect_imports = True

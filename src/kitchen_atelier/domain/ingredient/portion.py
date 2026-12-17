@@ -8,14 +8,10 @@ from kitchen_atelier.domain.ingredient.normalize_search import normalize_search
 
 @dataclass(frozen=True, slots=True)
 class Portion:
-    """How much a piece weighs, and grams per millilitre for spoons and volumes; None where unknown."""
-
     grams_per_piece: Decimal | None = None
     density: Decimal | None = None
 
 
-# Usual weights in a French kitchen, keyed by the words a food's name starts with (CIQUAL or label).
-# Pieces: the edible part of a medium one. Densities follow spoon weights: 1 càs of flour ≈ 9 g, so 0.62.
 _PIECES: dict[str, int] = {
     "oeuf": 50,
     "jaune d'oeuf": 18,
@@ -87,7 +83,6 @@ _DENSITIES: dict[str, str] = {
 
 
 def _first_match[V](head: str, table: dict[str, V]) -> V | None:
-    # The longest name first, so "pomme de terre" wins over "pomme"; "ail" never matches "aile".
     for keyword in sorted(table, key=len, reverse=True):
         if re.match(rf"{re.escape(keyword)}[sx]?(?![a-z])", head):
             return table[keyword]
@@ -105,7 +100,6 @@ def portion_for(name: str) -> Portion:
 
 
 def portion_of(food: Food) -> Portion:
-    """A food's usual weights: from its name, and for a store product its serving as one piece."""
     usual = portion_for(food.identity.name)
     return Portion(
         grams_per_piece=usual.grams_per_piece or food.serving_grams,

@@ -1,0 +1,6 @@
+operation:
+  kitchen:
+    name: kitchen
+    type: database
+    connector: ${connector.postgresql}
+    database: ${oc.env:DATABASE_NAME,kitchen_atelier}

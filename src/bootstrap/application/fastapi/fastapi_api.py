@@ -6,10 +6,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute, iter_route_contexts
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from pycraftcore.jwt import TokenVerifier
 from pycraftcore.logger.port import Logger
 from pycraftcore.web.actuator import ACTUATOR_PATH, Actuator
+from pycraftcore.web.middleware import BearerTokenMiddleware
 from pycraftcore.web.schema import ApiSettings
 from pycraftcore.web_fastapi import actuator_router, create_app, detail_handler
+from starlette.middleware import Middleware
 
 from bootstrap.application.fastapi.router.ingredient_router import ingredient_router
 from bootstrap.application.fastapi.router.recipe_router import recipe_router
@@ -37,6 +40,8 @@ from kitchen_atelier.domain.recipe.exception.recipe_version_not_found import (
 )
 from kitchen_atelier.domain.recipe.exception.stale_version import StaleVersion
 
+API_PATH: str = "/v1"
+
 
 async def _validation_detail_handler(
     _request: Request, exception: RequestValidationError
@@ -60,6 +65,8 @@ def create_fastapi_api(
     get_ingredient: Callable[[], GetIngredientPort],
     search_products: Callable[[], SearchProductsPort],
     actuator: Actuator,
+    verifier: TokenVerifier,
+    required_role: str | None,
     logger: Logger,
 ) -> FastAPI:
     app: FastAPI = create_app(
@@ -82,6 +89,14 @@ def create_fastapi_api(
             actuator_router(actuator),
         ],
         lifespan=lambda: _logging_routes(lifespan, app, logger),
+        middleware=[
+            Middleware(
+                BearerTokenMiddleware,
+                verifier=verifier,
+                protected=[f"{api.base_path}{API_PATH}"],
+                required_role=required_role,
+            )
+        ],
         exception_handlers={
             RecipeNotFound: detail_handler(404),
             RecipeVersionNotFound: detail_handler(404),

@@ -1,5 +1,3 @@
-"""An Open Food Facts product document, as each line of its JSON exports holds one, read as a store product."""
-
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -25,7 +23,6 @@ from kitchen_atelier.domain.ingredient.vitamins import Vitamins
 SOURCE: str = FoodSource.OPEN_FOOD_FACTS.value
 SOURCE_VERSION: str = "Open Food Facts"
 
-# Open Food Facts' own checks for a nutrition table that contradicts itself.
 _ENERGY_ERRORS: frozenset[str] = frozenset(
     {
         "en:energy-value-in-kcal-does-not-match-value-computed-from-other-nutrients",
@@ -42,17 +39,14 @@ _GRAMS_PER_UNIT: dict[str, Decimal] = {
 }
 _KJ_PER_KCAL: Decimal = Decimal("4.184")
 _CENT: Decimal = Decimal("0.01")
-# No label reaches a million in any unit it uses (kJ, mg, µg); a larger number is a typing error, and one past
-# 10^26 cannot even be rounded to the cent.
 _LARGEST: Decimal = Decimal(1_000_000)
-_LARGEST_COUNT: int = 2**31 - 1  # a Postgres integer
+_LARGEST_COUNT: int = 2**31 - 1
 _NO_CLASSIFICATION: FoodClassification = FoodClassification("", "", "", "", "", "")
 _MAX_NAME: int = 300
 _MAX_TEXT: int = 100
 
 
 def product_change(product: dict[str, Any], country_tag: str) -> ProductChange | None:
-    """What a product means for the catalog: kept, or dropped; None when it has no barcode."""
     barcode = str(product.get("code") or product.get("_id") or "").strip()
     if not barcode.isdigit():
         return None
@@ -119,11 +113,6 @@ def _store_product(product: dict[str, Any], barcode: str, country_tag: str) -> S
 
 
 def _per_100g(product: dict[str, Any]) -> tuple[dict[str, Decimal], dict[str, str]]:
-    """Nutrient values per 100 g as sold, in grams (energy in its own unit), and the unit each came in.
-
-    Exports now give them under `nutrition.aggregated_set`, each with its unit; older products keep `nutriments`,
-    already in grams.
-    """
     aggregated = (product.get("nutrition") or {}).get("aggregated_set") or {}
     if (
         aggregated.get("per") in ("100g", "100ml")
@@ -161,7 +150,6 @@ def _brand(product: dict[str, Any]) -> str | None:
 
 
 def _text(value: Any, limit: int) -> str:
-    """A text Postgres can store: without NUL characters, or halves of a broken character."""
     text = str(value or "").replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
     return text.strip()[:limit]
 

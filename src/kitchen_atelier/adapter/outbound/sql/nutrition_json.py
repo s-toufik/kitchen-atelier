@@ -1,5 +1,3 @@
-"""A food's full nutrition as the JSON a `nutrition jsonb` column holds: decimals as strings, absent values as null."""
-
 from dataclasses import asdict
 from decimal import Decimal
 from typing import Any

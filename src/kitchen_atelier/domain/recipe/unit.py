@@ -13,7 +13,6 @@ class Unit(StrEnum):
     PIECE = "pièce"
 
 
-# Without an ingredient's own weights, a millilitre weighs a gram and a piece 50 g.
 DEFAULT_DENSITY: float = 1.0
 DEFAULT_GRAMS_PER_PIECE: float = 50.0
 PINCH_GRAMS: float = 0.5
@@ -35,7 +34,6 @@ def to_grams(
     grams_per_piece: float | None = None,
     density: float | None = None,
 ) -> float:
-    """The weight of a quantity: volumes and spoons by the ingredient's density (g/ml), pieces by its weight."""
     if unit in _GRAMS:
         return quantity * _GRAMS[unit]
     if unit is Unit.PINCH:

@@ -1,9 +1,8 @@
 import asyncio
-import logging
 from functools import cached_property
 
 from pycraftcore.application_configuration import ApplicationConfiguration
-from pycraftcore.application_configuration.model import TelemetryConnector
+from pycraftcore.application_configuration.model import AsgiServer, TelemetryConnector
 from pycraftcore.http.port import AsyncHttpFactory
 from pycraftcore.logger import configure_logging
 from pycraftcore.logger.adapter import StandardLogger
@@ -14,7 +13,10 @@ from pycraftcore.telemetry.port import TelemetryProvider
 
 from bootstrap.configuration.application_configuration import SetApplicationConfiguration
 from bootstrap.configuration.application_logger import create_logger
+from bootstrap.configuration.server_parameters import ServerParameters
 from bootstrap.configuration.settings import ProcessSettings
+from bootstrap.constant import SERVER_NAME
+from src import APPLICATION_NAME
 
 
 class BaseDI:
@@ -22,7 +24,6 @@ class BaseDI:
         self._settings = settings
         self._clients: list[AsyncHttpFactory] = []
         self._repositories: list[AsyncRepositoryFactory] = []
-        self._telemetry_log_handler: logging.Handler | None = None
 
     @cached_property
     def _configuration(self) -> ApplicationConfiguration:
@@ -31,22 +32,25 @@ class BaseDI:
         return configuration
 
     @cached_property
+    def _server(self) -> AsgiServer:
+        return self._configuration.server.asgi(SERVER_NAME)
+
+    @cached_property
+    def _server_parameters(self) -> ServerParameters:
+        return ServerParameters.of(self._server)
+
+    @cached_property
     def _logging(self) -> Logger:
         return create_logger(StandardLogger())
 
     @cached_property
     def _telemetry_provider(self) -> TelemetryProvider:
         connector: TelemetryConnector = self._configuration.connector.telemetry("open_telemetry")
-        provider = OpenTelemetryProvider(
-            service_name=f"{self._settings.role}-service",
+        return OpenTelemetryProvider(
+            service_name=APPLICATION_NAME,
             environment=self._configuration.env,
-            otlp_endpoint=f"{connector.host}:{connector.port}"
-            if all([connector.host, connector.port])
-            else None,
+            otlp_endpoint=connector.endpoint,
         )
-        self._telemetry_log_handler = provider.log_handler()
-        logging.getLogger().addHandler(self._telemetry_log_handler)
-        return provider
 
     def _register_client(self, client: AsyncHttpFactory) -> AsyncHttpFactory:
         self._clients.append(client)
@@ -60,21 +64,15 @@ class BaseDI:
         for client in self._clients:
             if hasattr(client, "start"):
                 await client.start()
-        for repository in self._repositories:
-            if hasattr(repository, "connect"):
-                await repository.connect()
 
     async def _stop_factories(self) -> None:
         for client in self._clients:
             if hasattr(client, "close"):
                 await client.close()
         for repository in self._repositories:
-            if hasattr(repository, "disconnect"):
-                await repository.disconnect()
+            await repository.disconnect()
 
     async def _shutdown_telemetry(self) -> None:
         provider = self.__dict__.pop("_telemetry_provider", None)
         if provider is not None:
-            if self._telemetry_log_handler is not None:
-                logging.getLogger().removeHandler(self._telemetry_log_handler)
             await asyncio.to_thread(provider.shutdown)

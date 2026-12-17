@@ -15,7 +15,6 @@ from kitchen_atelier.adapter.outbound.openfoodfacts.export_source import OpenFoo
 
 
 def _product(barcode: str, name: str, countries: list[str]) -> dict[str, Any]:
-    # Mayonnaise-like labels, except the ketchup's.
     kcal, fat, carbs, protein = (105, 0.1, 24, 1.2) if name == "Ketchup" else (644, 70, 3, 0.8)
     return {
         "code": barcode,
@@ -41,18 +40,15 @@ def _jsonl_gz(*products: dict[str, Any]) -> bytes:
     return gzip.compress("".join(json.dumps(product) + "\n" for product in products).encode())
 
 
-# Two gzip members one after the other, the second with a broken line, as a long export may be written.
 FULL = _jsonl_gz(
     _product("1", "Mayonnaise", ["en:france"]),
     _product("2", "Mayonesa", ["en:spain"]),
     _product("3", "Ketchup", ["en:france", "en:belgium"]),
-    # A nutrition table in a shape the mapper cannot read.
     {**_product("5", "Moutarde forte", ["en:france"]), "nutrition": ["per 100 g"]},
 ) + gzip.compress(
     b"not json\n" + (json.dumps(_product("4", "Moutarde", ["en:france"])) + "\n").encode()
 )
 
-# Products changed on 26-27 and 27-28 November.
 DELTAS = {
     "openfoodfacts_products_1795675416_1795761630.json.gz": _jsonl_gz(
         _product("1", "Mayonnaise", ["en:france"])
