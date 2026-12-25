@@ -1,57 +1,189 @@
 # kitchen-atelier
 
-The backend behind the homelab's recipe and nutrition studio: versioned recipes in MongoDB, a French ingredient/macro catalog in PostgreSQL kept fresh by a scheduled job against ANSES's CIQUAL table, and the store products sold in France (brand and label), imported nightly from Open Food Facts' JSON exports. The kitchen agent (agent-runtime / agent-toolbox) reads the same data through its own scoped MCP tools, so it can reason about past meals and ingredients.
+The backend of the homelab's recipe and nutrition studio. It keeps versioned recipes, a French ingredient catalog with its macros (ANSES CIQUAL) and the store products sold in France (Open Food Facts), all in PostgreSQL. homelab-ui's Kitchen pages call its REST API, and the kitchen agent reads the same tables through the toolbox's `kitchen` tools.
+
+- [Using kitchen-atelier](#using-kitchen-atelier): run it, call it, configure it, what to expect.
+- [Working on kitchen-atelier](#working-on-kitchen-atelier): how it is built, where things live, how to extend, test and release it.
+
+## Using kitchen-atelier
+
+### What it does
 
 ```text
-                         ┌──────────────────────────────────────────────────────────┐
-  homelab-ui kitchen ───►│  kitchen-atelier   /v1/recipes · /v1/ingredients · /v1/products
-  page (REST)            │                                                          │
-                         │  recipes/versions ──► MongoDB `kitchen`                   │
-                         │  ingredients, products ► PostgreSQL `homelab`.`kitchen` schema
-                         │  refresh-ingredients ► ANSES CIQUAL (any file)           │
-                         │  refresh-products ───► Open Food Facts JSON exports      │
-                         └──────────────────────────────────────────────────────────┘
+ homelab-ui Kitchen pages                                 kitchen agent
+        │ GET/POST /api/kitchen/v1/…                            │ kitchen_query, recipes_table …
+        │ Bearer token, realm role app:kitchen                  ▼
+        ▼                                                agent-toolbox ──► postgres-mcp
+ ┌──────────────────────────────────────────────┐                       (read-only role mcp)
+ │ kitchen-atelier                              │                              │
+ │   /v1/recipes      versioned recipes         │                              │
+ │   /v1/ingredients  CIQUAL + your own + store │                              │
+ │   /v1/products     store products            │                              │
+ └──────────────┬───────────────────────────────┘                              │
+                ▼                                                              ▼
+        PostgreSQL database kitchen_atelier, schema kitchen ◄──────────────────┘
+                ▲                         ▲
+  refresh-ingredients (weekly)    refresh-products (nightly)
+  ANSES CIQUAL table               Open Food Facts JSON exports
 ```
 
-## Run it
+### Run it
 
-Requirements: Python 3.14 and [uv](https://docs.astral.sh/uv/).
+Requirements: Python 3.14, [uv](https://docs.astral.sh/uv/) and a PostgreSQL you can create a database in.
 
-```bash
-uv sync --group dev
-cp .env.example .env      # fill in the Postgres/Mongo connections and the CIQUAL dataset URL
-make run
-```
+1. Install:
 
-| | Endpoint |
+   ```bash
+   make install_dev
+   ```
+
+2. Configure: copy `.env.example` to `.env` and fill in the database and Keycloak values.
+3. Create the schema:
+
+   ```bash
+   DATABASE_URL=postgresql://<user>:<password>@localhost:5432/kitchen_atelier uv run pycraftcore-migrate migrations
+   ```
+
+4. Start the API on port 8002:
+
+   ```bash
+   make run
+   ```
+
+5. Fill the catalogs once:
+
+   ```bash
+   make refresh_ingredients
+   make refresh_products FULL=1
+   ```
+
+In the homelab the app chart runs the migrations before each version starts, and two CronJobs refresh the catalogs.
+
+### Call it
+
+Every `/v1` route needs a Keycloak access token for the audience `homelab-api` with the realm role `app:kitchen`. In the homelab the routes sit under `https://homelab.<tailnet>/api/kitchen`.
+
+| Route | Does |
 |---|---|
-| Recipes | `GET/POST /v1/recipes`, `GET /v1/recipes/{id}/versions`, `GET/POST /v1/recipes/{id}/versions/{n}` |
-| Ingredients | `GET /v1/ingredients?q=...&limit=...&offset=...&source=...` pages through the picked sources: `source` repeats and takes `ciqual`, `custom` or `openfoodfacts` (default: `ciqual` and `custom`); store products follow the catalog, most scanned first, and a query reaches them from three letters; `GET /v1/ingredients/{ciqual_code}`, `POST /v1/ingredients` |
-| Store products | `GET /v1/products?q=heinz mayonnaise` (every word, in brand or name, most scanned first); `GET /v1/ingredients/off:{barcode}` reads one |
-| Health | `GET /actuator/health` (also `/health/liveness`, `/health/readiness`) |
-| Version | `GET /actuator/info` |
+| `GET /v1/recipes` | lists the recipes, oldest first |
+| `POST /v1/recipes` | creates a recipe with its first version |
+| `GET /v1/recipes/{id}/versions` | lists a recipe's versions |
+| `POST /v1/recipes/{id}/versions` | saves the next version; `409` when `based_on_version` is no longer the latest |
+| `GET /v1/recipes/{id}/versions/{n}` | reads one version |
+| `DELETE /v1/recipes/{id}` | deletes a recipe and its versions |
+| `GET /v1/ingredients?q=…&limit=…&offset=…&source=…` | pages through the catalog; `source` repeats and takes `ciqual`, `custom` or `openfoodfacts` (default `ciqual` and `custom`); store products come after the catalog, most scanned first, from three letters |
+| `GET /v1/ingredients/{ciqual_code}` | reads one ingredient; `off:{barcode}` reads a store product |
+| `POST /v1/ingredients` | adds your own ingredient |
+| `GET /v1/products?q=heinz mayonnaise` | finds store products: every word, in brand or name, most scanned first |
+| `GET /actuator/health` | health, with `/health/liveness` and `/health/readiness` |
+| `GET /actuator/info` | name and version |
 
-Refresh the ingredient catalog by hand with `make refresh_ingredients`; in the homelab it runs as a weekly CronJob (CIQUAL's dataset changes rarely). It reads Ciqual 2025 (3,484 foods) from Zenodo; `CIQUAL_DATASET_URL` names either one spreadsheet file, or the XML edition with `{table}` in place of each file's name (`const`, `alim`, `alim_grp`, `compo`). If that fails, the refresh falls back to the Ciqual 2020 spreadsheet (`CIQUAL_FALLBACK_DATASET_URL`). Each food records its edition, e.g. "Ciqual 2025", taken from the year in the address.
+Each ingredient in an answer carries its usual weights, `grams_per_piece` and `density` (g/ml). A recipe line copies them, so its spoons, pieces and volumes are weighed for that ingredient.
 
-Refresh the store products with `make refresh_products`; in the homelab it runs as a nightly CronJob. The first run, a run after a gap of more than two weeks, or `make refresh_products FULL=1`, reads the full export (more than 13 GB, streamed, about an hour); every other run reads only the daily change files since the latest product (about 20 MB a day). A run logs its progress every 100,000 products saved; the homelab's CronJob allows it four hours. It keeps the products sold in `OPEN_FOOD_FACTS_COUNTRY` (default `france`) from the exports at `OPEN_FOOD_FACTS_EXPORT_URL` (default `https://static.openfoodfacts.org/data`). Searches never call Open Food Facts. The table, `kitchen.products`, comes from homelab-infra's migration `011_create_kitchen_products.sql`.
+### Configure
 
-Each ingredient in an answer carries its usual weights, `grams_per_piece` and `density` (g/ml), which a recipe line copies so its spoons, pieces and volumes are weighed for that ingredient.
+| Setting | Where | Means |
+|---|---|---|
+| `APP_ENV` | `.env` | the folder of `config/` to read: `debug` locally, `deploy` in the homelab, where the image copies `config/debug` to `config/deploy`, so both read the same files and differ only by environment |
+| `APP_ROOT_PATH` | `.env` | the path prefix in front of the app, `/api/kitchen` in the homelab |
+| `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE`, `APP_REQUIRED_ROLE` | `.env` | who signs the tokens, the audience they must carry and the realm role a caller needs |
+| `DATABASE_*`, `DATABASE_URL` | `.env` | the PostgreSQL connection; the homelab gives them from the Secret `kitchen-atelier-postgres` |
+| `CIQUAL_DATASET_URL`, `CIQUAL_FALLBACK_DATASET_URL` | `.env`, `devops/helm/values.yml` | the CIQUAL table to read, and the one to read when it fails |
+| `OPEN_FOOD_FACTS_EXPORT_URL`, `OPEN_FOOD_FACTS_COUNTRY` | `.env`, `devops/helm/values.yml` | where the exports are and which country's products to keep (default `france`) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `.env` | where traces go; empty sends none |
+| CronJob schedules | `devops/helm/values.yml` `cronJobs` | ingredients every Monday at 04:00, products every day at 05:30 with four hours allowed |
 
-Store products contain data from [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); the Kitchen pages credit it where the products appear.
+### What to expect
 
-## Design
+- **Ingredients.** `make refresh_ingredients` reads Ciqual 2025 from Zenodo. `CIQUAL_DATASET_URL` names one spreadsheet, or the XML edition with `{table}` in place of each file's name (`const`, `alim`, `alim_grp`, `compo`). When it fails, the refresh reads the Ciqual 2020 spreadsheet instead. Each food records its edition, such as "Ciqual 2025". An unchanged table changes nothing.
+- **Store products.** The first run, a run after a gap of more than two weeks and `make refresh_products FULL=1` read the full export: more than 13 GB, streamed, about an hour. Every other run reads only the daily change files since the newest product, about 20 MB a day. A run logs its progress every 100,000 products. Searches never call Open Food Facts.
+- **Recipes.** A save that changes anything appends a new version. A save that changes nothing stores nothing and answers `200` with the latest version.
 
-- **Versioning.** Saving a recipe never edits a version in place: a save that changes anything appends the next version as an immutable snapshot (title, ingredients, steps, macros — everything), and a save that changes nothing stores nothing and answers with the latest version (HTTP 200 instead of 201). A recipe needs a title and at least one ingredient; its method can stay empty. Selecting an older version just renders that snapshot; editing resumes from a draft of the latest one. `SaveRecipeVersion` refuses a save whose `based_on_version` is no longer the recipe's latest (`StaleVersion`, HTTP 409) rather than silently overwriting history.
-- **Units.** European only: g, kg, ml, cl, L, càs (tablespoon, 15 ml), càc (teaspoon, 5 ml), pincée (pinch, 0.5 g), pièce (piece). A line weighs its spoons and volumes by its own `density` and a piece by its own `grams_per_piece`; without them a millilitre weighs a gram and a piece 50 g. Usual weights for common foods (a garlic clove 5 g, an onion 110 g, a càs of flour about 9 g) are in `domain/ingredient/portion.py`; a store product's serving counts as one piece.
-- **Store products.** The same workflow as the CIQUAL catalog: a job downloads the bulk data and the API reads it from Postgres. `adapter/outbound/openfoodfacts/export_source.py` streams Open Food Facts' gzipped JSON lines (the full export, or the daily files listed in `delta/index.txt`), skipping unparsed the lines that do not mention the country; `product_mapper.py` reads each product's nutrition per 100 g, from `nutrition.aggregated_set` or the older `nutriments`. A product is kept when it is sold in the country, named, not withdrawn, with energy, fat, carbohydrates and protein, and a label whose energy agrees with them and that Open Food Facts does not flag; a daily file's other products are removed if present. `RefreshProductCatalog` saves 500 at a time; after a full import it removes what the export no longer lists. Searches match every word against brand and name through a trigram index, the most scanned products first. A recipe line keeps a product's macros like any other ingredient's.
-- **Ingredients.** There is no live CIQUAL API — ANSES publishes the table as a bulk file, in whatever format it happens to be in at the time (XLS, XLSX, CSV, Parquet have all been seen across its official and mirror sources). `adapter/outbound/ingestion/http_ingredient_source.py` downloads it and detects its format from the URL, the response's content type or its magic bytes, then hands it to `pycraftcore`'s `file_handler` to get plain rows regardless of the underlying format; `ciqual_row_mapper.py` maps those rows to the domain model by column name, so the two concerns — "what file is this" and "what does a CIQUAL row mean" — never depend on each other. The XML edition is joined back into the same rows by `ciqual_xml.py` (the values file, about 70 MB, is read as a stream), so the mapper reads it unchanged. `RefreshIngredientCatalog` diffs the result against what's stored so an unchanged weekly run is a no-op. A recipe's ingredient lines carry their own macros (denormalized at save time), so a later catalog refresh never changes an already-saved recipe's nutrition numbers.
-- **Postgres schema placement.** The ingredient catalog lives in a `kitchen` schema inside the shared `homelab` database, not a database of its own — the homelab's shared `postgres-mcp` only ever connects to `homelab`, so this is what makes the catalog reachable by the kitchen agent's MCP tools.
+Store products contain data from [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The Kitchen pages credit it where the products appear.
 
-## Working on it
+## Working on kitchen-atelier
 
-Hexagonal layout, same shape as `agent-runtime` / `agent-toolbox`: `domain` has no framework dependencies at all (enforced by the import-linter contracts in `.importlinter`, at the project's root, run by `make imports`, `make check`, pre-commit and CI), `application` holds the ports and use cases, `adapter` holds everything that talks to Postgres, MongoDB and the CIQUAL and Open Food Facts ingestion pipelines, and `bootstrap` wires it all into a FastAPI app via `pycraftcore`'s configuration/DI conventions.
+### How it is built
+
+```text
+ bootstrap ── FastAPI app, routers, jobs, DI container, configuration
+     │
+     ▼
+ application ── use cases (SaveRecipeVersion, RefreshIngredientCatalog, RefreshProductCatalog …)
+     │            ports (repositories, ingredient source, product source)
+     ▼
+ domain ── recipe (versions, lines, units), ingredient (macros, portions)
+     ▲
+ adapter/outbound ── sql (recipes, ingredients, products) · ingestion (CIQUAL) · openfoodfacts (exports)
+```
+
+`domain` has no framework dependency. The import-linter contracts in `.importlinter` enforce the direction, and `make imports`, `make check`, pre-commit and CI run them.
+
+### Layout
+
+```text
+src/kitchen_atelier/
+  domain/recipe/                   recipes, versions, lines, units
+  domain/ingredient/               ingredients, macros, portion.py (usual weights)
+  application/port/                the repository and source ports
+  application/use_case/            one use case per operation
+  adapter/outbound/sql/            the PostgreSQL repositories
+  adapter/outbound/ingestion/      CIQUAL download, format detection, row mapping, XML join
+  adapter/outbound/openfoodfacts/  export streaming and product mapping
+src/bootstrap/
+  application/fastapi/             the app and its routers
+  application/jobs/                refresh_ingredients, refresh_products
+  configuration/ di/ container/ constant/
+config/                            root.yml and one folder per APP_ENV
+migrations/                        SQL files, run in order by pycraftcore-migrate
+devops/docker/Dockerfile           the image
+devops/helm/values.yml             the app's values for the app chart: port, env, migrations, CronJobs
+tests/                             mirrors src/, plus architecture tests
+```
+
+### Design
+
+- **Versioning.** A version is an immutable snapshot of everything: title, ingredients, steps, macros. A recipe needs a title and at least one ingredient; its method can stay empty. Opening an older version shows that snapshot; editing starts from a draft of the latest. `SaveRecipeVersion` refuses a save whose `based_on_version` is no longer the latest (`StaleVersion`, `409`) rather than overwrite history.
+- **Units.** European only: g, kg, ml, cl, L, càs (15 ml), càc (5 ml), pincée (0.5 g), pièce. A line weighs volumes by its `density` and pieces by its `grams_per_piece`; without them a millilitre weighs a gram and a piece 50 g. The usual weights of common foods are in `domain/ingredient/portion.py`. A store product's serving counts as one piece.
+- **Saved macros.** A recipe line keeps the macros it was saved with, so a later catalog refresh never changes a saved recipe.
+- **Ingredients.** ANSES publishes CIQUAL only as a bulk file, in changing formats (XLS, XLSX, CSV, Parquet, XML). `http_ingredient_source.py` downloads it and detects its format from the address, the content type or the magic bytes, and pycraftcore's `file_handler` turns it into rows. `ciqual_row_mapper.py` maps rows to the domain by column name, and `ciqual_xml.py` joins the XML edition back into the same rows, reading its 70 MB values file as a stream. `RefreshIngredientCatalog` compares the result with what is stored.
+- **Store products.** `export_source.py` streams the gzipped JSON lines of the full export, or of the daily files listed in `delta/index.txt`, and skips without parsing the lines that do not mention the country. `product_mapper.py` reads the nutrition per 100 g. A product is kept when it is sold in the country, named, not withdrawn, has energy, fat, carbohydrates and protein, and a label whose energy agrees with them. `RefreshProductCatalog` saves 500 at a time and, after a full import, removes what the export no longer lists. Searches match every word through a trigram index.
+- **One schema for the agent.** The tables live in the schema `kitchen` of the database `kitchen_atelier`. homelab-infra gives the read-only role `mcp` access to that database, and the toolbox's `kitchen` tools describe these tables to the agent.
+
+### Extend it
+
+**Add a route**
+
+1. Add the use case in `application/use_case/` and any port it needs in `application/port/outbound/`.
+2. Implement the port in `adapter/outbound/` and wire it in `src/bootstrap/di/`.
+3. Add the route to its router in `src/bootstrap/application/fastapi/router/`.
+4. Add tests that mirror each new module.
+
+**Change the schema**
+
+1. Add the next file in `migrations/`, such as `002_<what>.sql`. Never edit a file that has run.
+2. Run it locally with `pycraftcore-migrate`, as in [Run it](#run-it).
+3. If the agent should know the new columns, update the `kitchen` tools in agent-toolbox's `config/*/operation/scope.yml`.
+
+### Test
 
 ```bash
-make check   # lint + import contracts + typecheck + test
-make imports # the import-linter contracts in .importlinter
+make check
 ```
+
+```bash
+make lint && make imports && make typecheck && make test
+```
+
+### Release
+
+1. Bump `version` in `pyproject.toml`, then `uv lock`.
+2. Merge develop into main, then tag main:
+
+   ```bash
+   git fetch origin && git tag vX.Y.Z origin/main && git push origin vX.Y.Z
+   ```
+
+3. CI builds, scans and signs the image and the chart on GHCR, then starts homelab-infra's promote workflow, which deploys the version.
+
+A `vX.Y.Z-snapshot.N` tag on develop publishes a snapshot without deploying it.
